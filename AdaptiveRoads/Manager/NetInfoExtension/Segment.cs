@@ -126,7 +126,7 @@ namespace AdaptiveRoads.Manager {
             public Segment() { }
             public Segment Clone() {
                 var ret = this.ShalowClone();
-                ret.UserData = ret.UserData?.ShalowClone();
+                ret.UserData = ret.UserData?.Clone();
                 return ret;
             }
             public Segment(NetInfo.Segment template) { }

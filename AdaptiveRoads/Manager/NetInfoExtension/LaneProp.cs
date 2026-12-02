@@ -23,7 +23,7 @@ namespace AdaptiveRoads.Manager {
                 ret.LaneSpeedLimit = ret.LaneSpeedLimit?.ShalowClone();
                 ret.SegmentCurve = ret.SegmentCurve?.ShalowClone();
                 ret.LaneCurve = ret.LaneCurve?.ShalowClone();
-                ret.SegmentUserData = ret.SegmentUserData?.ShalowClone();
+                ret.SegmentUserData = ret.SegmentUserData?.Clone();
                 return ret;
             }
 

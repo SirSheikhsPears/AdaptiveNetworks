@@ -20,7 +20,7 @@ namespace AdaptiveRoads.Manager {
             public TransitionProp Clone() {
                 var ret = this.ShalowClone();
                 ret.Curve = ret.Curve?.ShalowClone();
-                ret.SegmentUserData = ret.SegmentUserData?.ShalowClone();
+                ret.SegmentUserData = ret.SegmentUserData?.Clone();
                 return ret;
             }
 
