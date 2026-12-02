@@ -30,6 +30,7 @@ namespace AdaptiveRoads.Manager {
                     ret.SegmentUserData = ret.SegmentUserData?.Clone();
                     ret.CustomConnectGroups = ret.CustomConnectGroups?.Clone();
                     ret.LaneTags = ret.LaneTags?.Clone();
+                    ret.Props = Props == null ? null : Array.ConvertAll(Props, prop => prop?.Clone());
                     return ret;
                 } catch (Exception ex) {
                     ex.Log();
