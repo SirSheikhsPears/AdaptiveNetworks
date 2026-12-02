@@ -148,6 +148,12 @@ namespace AdaptiveRoads.Data {
             UserFlags = new UserFlags[0];
         }
 
+        internal UserDataInfo Clone() {
+            var ret = this.ShalowClone();
+            ret.UserValues = (UserValue[])UserValues?.Clone();
+            return ret;
+        }
+
         public void Allocate(UserDataNames names) {
             UserValues = UserValues.SetArraySizeOrCreate(names?.ValueNames?.Length, new UserValue { Value = -1 });
             UserFlags = UserFlags.SetArraySizeOrCreate(names?.FlagsNames?.Length, default(UserFlags));

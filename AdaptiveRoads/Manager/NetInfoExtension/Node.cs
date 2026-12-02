@@ -111,7 +111,7 @@ namespace AdaptiveRoads.Manager {
             public Node(NetInfo.Node template) { }
             public Node Clone() {
                 var ret = this.ShalowClone();
-                ret.SegmentUserData = ret.SegmentUserData?.ShalowClone();
+                ret.SegmentUserData = ret.SegmentUserData?.Clone();
                 ret.CustomConnectGroups = ret.CustomConnectGroups?.Clone();
                 return ret;
             }

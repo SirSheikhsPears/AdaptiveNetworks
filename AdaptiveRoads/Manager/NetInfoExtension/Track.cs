@@ -27,7 +27,7 @@ namespace AdaptiveRoads.Manager {
             public Track Clone() {
                 try {
                     var ret = this.ShalowClone();
-                    ret.SegmentUserData = ret.SegmentUserData?.ShalowClone();
+                    ret.SegmentUserData = ret.SegmentUserData?.Clone();
                     ret.CustomConnectGroups = ret.CustomConnectGroups?.Clone();
                     ret.LaneTags = ret.LaneTags?.Clone();
                     return ret;
