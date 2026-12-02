@@ -29,6 +29,7 @@ namespace AdaptiveRoads.Manager {
                     var ret = this.ShalowClone();
                     ret.SegmentUserData = ret.SegmentUserData?.ShalowClone();
                     ret.CustomConnectGroups = ret.CustomConnectGroups?.Clone();
+                    ret.LaneTags = ret.LaneTags?.Clone();
                     return ret;
                 } catch (Exception ex) {
                     ex.Log();
