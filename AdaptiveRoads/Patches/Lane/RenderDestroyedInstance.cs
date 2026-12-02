@@ -20,6 +20,7 @@ namespace AdaptiveRoads.Patches.Lane {
             try {
                 var codes = TranspilerUtils.ToCodeList(instructions);
                 CheckPropFlagsCommons.PatchCheckFlags(codes, original, il);
+                SeedIndexCommons.Patch(codes, original, expectedOccurrences: 1);
                 Log.Info($"{ReflectionHelpers.ThisMethod} patched {original} successfully!");
                 return codes;
             }

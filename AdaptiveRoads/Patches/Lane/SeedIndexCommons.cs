@@ -10,7 +10,7 @@ namespace AdaptiveRoads.Patches.Lane {
     using AdaptiveRoads.Manager;
 
     internal static class SeedIndexCommons {
-        public static void Patch(List<CodeInstruction> codes, MethodBase method) {
+        public static void Patch(List<CodeInstruction> codes, MethodBase method, int expectedOccurrences = 2) {
             MethodBase NewRandomizer = AccessTools.Constructor(
                 typeof(Randomizer),
                 new[] { typeof(int) } )
@@ -18,7 +18,7 @@ namespace AdaptiveRoads.Patches.Lane {
             MethodInfo mGetSpeed = typeof(SeedIndexCommons).GetMethod(nameof(GetSeed), throwOnError: true);
 
             int iLdProp = codes.Search(_c => _c.IsLdLoc(typeof(NetLaneProps.Prop), method));
-            for (int occurance = 1; occurance<=2; occurance++) {
+            for (int occurance = 1; occurance<=expectedOccurrences; occurance++) {
                 int iNewRandomizer = codes.Search(_c => _c.Calls(NewRandomizer), count: occurance);
                 codes.InsertInstructions(iNewRandomizer,
                     new[] {
