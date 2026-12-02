@@ -220,7 +220,7 @@ namespace AdaptiveRoads.Manager {
                         netInfo.m_segments[i] = ext.UndoExtend();
                 }
                 foreach(var lane in netInfo.m_lanes) {
-                    var props = lane.m_laneProps.m_props;
+                    var props = lane.m_laneProps?.m_props;
                     int n = props?.Length ?? 0;
                     for(int i = 0; i < n; ++i) {
                         if(props[i] is IInfoExtended<NetLaneProps.Prop> ext)
