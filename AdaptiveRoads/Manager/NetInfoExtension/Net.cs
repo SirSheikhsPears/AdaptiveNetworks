@@ -38,8 +38,9 @@ namespace AdaptiveRoads.Manager {
                     ret.CopyLaneNames(this);
                     ret.UserDataNamesSet = ret.UserDataNamesSet?.Clone();
                     //Log.Debug($"CustomLaneFlagNames={CustomLaneFlagNames} after cloning");
+                    ret.Tracks = new Track[Tracks.Length];
                     for (int i = 0; i < ret.Tracks.Length; ++i) {
-                        ret.Tracks[i] = ret.Tracks[i].Clone();
+                        ret.Tracks[i] = Tracks[i].Clone();
                     }
                     return ret;
                 } catch (Exception ex) {
