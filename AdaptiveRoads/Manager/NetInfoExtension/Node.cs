@@ -128,6 +128,8 @@ namespace AdaptiveRoads.Manager {
             public Node(SerializationInfo info, StreamingContext context) {
                 SerializationUtil.SetObjectFields(info, this);
                 SerializationUtil.SetObjectProperties(info, this);
+                TagsInfo.FlagsRequired = DynamicFlags<NetInfo>.empty;
+                TagsInfo.FlagsForbidden = DynamicFlags<NetInfo>.empty;
             }
             #endregion
 
