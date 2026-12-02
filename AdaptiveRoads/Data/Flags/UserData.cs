@@ -259,7 +259,14 @@ namespace AdaptiveRoads.Data {
             FlagsNames = new UserFlagsNames[0];
         }
 
-        public UserDataNames Clone() => this.ShalowClone();
+        public UserDataNames Clone() {
+            var ret = this.ShalowClone();
+            ret.ValueNames = ValueNames == null ? null : Array.ConvertAll(ValueNames, names => {
+                names.Items = (string[])names.Items?.Clone();
+                return names;
+            });
+            return ret;
+        }
 
         public bool IsEmpty() {
             return ValueNames.IsNullorEmpty() && FlagsNames.IsNullorEmpty();
