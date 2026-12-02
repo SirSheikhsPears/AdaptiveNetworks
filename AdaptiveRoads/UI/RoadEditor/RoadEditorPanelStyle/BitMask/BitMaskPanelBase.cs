@@ -57,6 +57,18 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
             }
         }
 
+        internal bool SetCheckedValue(long atOpen, long selected) {
+            long delta = atOpen ^ selected;
+            if (UnderlyingType == TypeCode.Int32)
+                delta = unchecked((uint)delta);
+            long current = GetValueLong();
+            long next = (current & ~delta) | (selected & delta);
+            if (next == current)
+                return false;
+            SetValueLong(next);
+            return true;
+        }
+
         /// <summary>
         /// converts enum value to its underlying type. (useful for enum.format)
         /// </summary>
