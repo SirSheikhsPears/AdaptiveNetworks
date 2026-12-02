@@ -93,18 +93,35 @@ namespace AdaptiveRoads.Manager {
                         (target.m_segments[i] as IInfoExtended).SetMetaData(metadata);
                     }
 
-                    for(int laneIndex = 0; laneIndex < source.m_lanes.Length; ++laneIndex) {
+                    int laneCount = Math.Min(source.m_lanes.Length, target.m_lanes.Length);
+                    for(int laneIndex = 0; laneIndex < laneCount; ++laneIndex) {
                         var m_propsTarget = target.m_lanes[laneIndex]?.m_laneProps?.m_props;
                         var m_propsTemplate = source.m_lanes[laneIndex]?.m_laneProps?.m_props;
-                        if(m_propsTemplate == null) continue;
-                        for(int i = 0; i < m_propsTemplate.Length; ++i) {
+                        int propCount = Math.Min(m_propsTemplate?.Length ?? 0, m_propsTarget?.Length ?? 0);
+                        for(int i = 0; i < propCount; ++i) {
                             var metadata = m_propsTemplate[i].GetMetaData()?.Clone();
                             (m_propsTarget[i] as IInfoExtended).SetMetaData(metadata);
                         }
                     }
 
-                    var net = source.GetMetaData()?.Clone();
-                    if (net != null) net.CustomLaneFlagNames0 = null;
+                    var sourceNet = source.GetMetaData();
+                    var net = sourceNet?.Clone();
+                    if (net != null) {
+                        bool existingEdit = ReferenceEquals(target, ToolsModifierControl.toolController?.m_editPrefabInfo);
+                        var keys = existingEdit ? target.m_lanes : source.m_lanes;
+                        var editNet = existingEdit ? target.GetMetaData() : null;
+                        var lanes = editNet != null && !ReferenceEquals(editNet.Lanes, sourceNet.Lanes)
+                            ? editNet.Lanes : net.Lanes;
+                        net.Lanes = lanes == null ? null : new NetInfoExtionsion.LaneCollection();
+                        int count = lanes?.Count > 0 ? Math.Min(keys.Length, target.m_lanes.Length) : 0;
+                        for (int i = 0; i < count; ++i) {
+                            var key = keys[i];
+                            var lane = target.m_lanes[i];
+                            if (key != null && lane != null && lanes.TryGetValue(key, out var value))
+                                net.Lanes[lane] = value;
+                        }
+                        net.CustomLaneFlagNames0 = null;
+                    }
                     target.SetMetedata(net);
                     target.RecalculateMetaData();
                 } catch (Exception ex) { ex.Log(); }
