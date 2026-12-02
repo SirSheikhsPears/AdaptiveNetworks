@@ -34,12 +34,8 @@ namespace AdaptiveRoads.Manager {
                     ret.QuayRoadsProfile = QuayRoadsProfile?.ToArray();
                     ret.CustomFlagNames = ret.CustomFlagNames?.ShallowClone();
                     ret.ScriptedFlags = ret.ScriptedFlags?.ShallowClone();
-                    ret.CustomLaneFlagNames0 = ret.CustomLaneFlagNames0?.ShallowClone();
                     ret.Lanes = ret.Lanes?.Clone();
-                    //Log.Debug($"CustomLaneFlagNames={CustomLaneFlagNames} before cloning");
-                    ret.CustomLaneFlagNames = ret.CustomLaneFlagNames
-                        ?.Select(item => item?.ShallowClone())
-                        ?.ToArray();
+                    ret.CopyLaneNames(this);
                     ret.UserDataNamesSet = ret.UserDataNamesSet?.Clone();
                     //Log.Debug($"CustomLaneFlagNames={CustomLaneFlagNames} after cloning");
                     for (int i = 0; i < ret.Tracks.Length; ++i) {
@@ -345,11 +341,29 @@ namespace AdaptiveRoads.Manager {
                 }
             }
 
+            internal void CopyLaneNames(Net names) {
+                var live = names.CustomLaneFlagNames0;
+                var slots = names.CustomLaneFlagNames;
+                var lanes = ParentInfo?.m_lanes;
+                CustomLaneFlagNames0 = null;
+                if (live != null) {
+                    IEnumerable<NetInfo.Lane> keys = live.Keys;
+                    if (lanes != null) keys = lanes.Where(live.ContainsKey).Distinct(live.Comparer);
+                    CustomLaneFlagNames0 = keys.ToDictionary(lane => lane, lane => live[lane]?.ShallowClone(), live.Comparer);
+                }
+                if (live != null && lanes != null && (live.Count > 0 || !slots.IsNullorEmpty()))
+                    CustomLaneFlagNames = lanes.Select(lane => CustomLaneFlagNames0.GetorDefault(lane)).ToArray();
+                else {
+                    CustomLaneFlagNames = slots?.Select(dict => dict?.ShallowClone()).ToArray();
+                    if (live == null && lanes != null) FillCustomLaneFlagNames0();
+                }
+            }
+
             private void FillCustomLaneFlagNames() {
                 try {
                     //Log.Called();
-                    CustomLaneFlagNames = null;
-                    if (CustomLaneFlagNames0.IsNullorEmpty()) return;
+                    if (CustomLaneFlagNames0 == null) return;
+                    if (CustomLaneFlagNames0.Count == 0 && CustomLaneFlagNames.IsNullorEmpty()) return;
                     CustomLaneFlagNames = new Dictionary<NetLaneExt.Flags, string>[ParentInfo.m_lanes.Length];
                     for (int laneIndex = 0; laneIndex < CustomLaneFlagNames.Length; ++laneIndex) {
                         var lane = ParentInfo.m_lanes[laneIndex];
@@ -364,7 +378,7 @@ namespace AdaptiveRoads.Manager {
             private void FillCustomLaneFlagNames0() {
                 try {
                     //Log.Called();
-                    if (!CustomLaneFlagNames0.IsNullorEmpty()) {
+                    if (CustomLaneFlagNames0 != null) {
                         // already filled.
                         return;
                     }
@@ -374,10 +388,11 @@ namespace AdaptiveRoads.Manager {
                         return;
                     }
                     CustomLaneFlagNames0 = new Dictionary<NetInfo.Lane, Dictionary<NetLaneExt.Flags, string>>();
-                    for (int laneIndex = 0; laneIndex < CustomLaneFlagNames.Length; ++laneIndex) {
+                    int count = Math.Min(CustomLaneFlagNames.Length, ParentInfo.m_lanes.Length);
+                    for (int laneIndex = 0; laneIndex < count; ++laneIndex) {
                         var lane = ParentInfo.m_lanes[laneIndex];
                         var dict = CustomLaneFlagNames[laneIndex];
-                        if (!dict.IsNullorEmpty()) {
+                        if (dict != null) {
                             CustomLaneFlagNames0[lane] = dict;
                         }
                     }
@@ -520,7 +535,7 @@ namespace AdaptiveRoads.Manager {
                     Dictionary<NetLaneExt.Flags, string> dict;
 
                     CustomLaneFlagNames0 ??= new Dictionary<NetInfo.Lane, Dictionary<NetLaneExt.Flags, string>>();
-                    if (!CustomLaneFlagNames0.TryGetValue(lane, out dict)) {
+                    if (!CustomLaneFlagNames0.TryGetValue(lane, out dict) || dict == null) {
                         dict = CustomLaneFlagNames0[lane] = new Dictionary<NetLaneExt.Flags, string>();
                     }
 
