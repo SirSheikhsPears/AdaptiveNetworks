@@ -1,34 +1,94 @@
 # Changelog
 
-## 4.0.5.47 — 2026-11-15 (Debug)
+## 4.0.6.5 — 2026-12-01 (Debug — GitHub install pending)
+
+Debug build for Cities: Skylines 1.21.2-f5. The date above is the build date.
+
+Build provenance: original `source_commit` `c33c9d99013ab5ffa0be4283528bbc1138c1cc5e` with `source_state: dirty`. Equivalent committed source code: [`9bbfc6f`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/9bbfc6fe1e42c9d323ba4080f3aab1ad9337a1da); KianCommons `9edb71664bfc333cd6aecca6f503d187e58b58ea`. The original Debug ZIP and its internal `BUILD_INFO.md` are unchanged.
+
+## 4.0.6.5 — model search, XML Flags2 and package refresh
+
+- [`b598a53`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b598a537eccdf6378f0a6c1ac8fba258b27eae0e) — `PopulateModelListPostfix()` / `MatchTerms()`: filter Node, Segment and Track models in *Import from Another Road*.
+- [`b9d16e6`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b9d16e60087c94d1f6fc6226c7762b10ed356124) — `NetInfoDTO.cs`: add four forward/backward Required/Forbidden `NetSegment.Flags2` fields for XML serialization.
+- [`9bbfc6f`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/9bbfc6fe1e42c9d323ba4080f3aab1ad9337a1da) — `SavePostfix.Postfix()`: call `PackageManager.Update(path)` after a validated local network CRP save.
+
+## 4.0.6.4 — metadata cloning and road import search
+
+- [`08b828f`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/08b828f76e8633b5621cde8c6641507ff2566e1a) — `NetInfoMetaData.CopyMetadata()`: rebind `Net.Lanes` to target lanes, preserving edit metadata and array bounds.
+- [`82ab1a4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/82ab1a47d4d08d46629bc61090d5ff5a82d6f265) — `Track.Clone()`: clone the `LaneTags` container instead of sharing its reference.
+- [`639c7fa`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/639c7fa523602e01fa21e74af9029eca651bab0c) — `TransitionProp.Position`: correct the setter and serialization attributes for `m_position`.
+- [`7e94cf7`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/7e94cf77086d377b38bc4631907f9d368401426c) — `UserDataInfo.Clone()`: copy `UserValues[]` and replace shallow cloning in five metadata consumers.
+- [`d659415`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d659415d0fdae7ee067feb56929b4971d977b5a6) — `UserDataNames.Clone()`: clone `ValueNames[]` and nested `Items[]` arrays.
+- [`b64ea60`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b64ea601ebf60f703fabff85795f00664aac515d) — `Track.Clone()`: clone the `Props` array and its `TransitionProp` elements.
+- [`52b794b`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/52b794bc4e6bf5394ee3085d6ba3c7900e40035d) — `SetupSearch()` / `AddSearch()`: add road filtering to *Import from Another Road*, with safe model-list selection.
+
+## 4.0.6.3 — CRP save/resave fixes
+
+- [`8f9b944`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8f9b944d812d46e7f06472e3894255f418dea49d) — `Node` deserialization: initialize `TagsInfo.FlagsRequired` and `FlagsForbidden` with empty `DynamicFlags<NetInfo>`.
+- [`f855493`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f85549322184d4c21003c053ae393fca985e554a) — `CopyLaneNames()` / `Net.Clone()`: preserve and rekey custom lane flag names during cloning and CRP resave.
+- [`ba33e4b`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/ba33e4b14ca7b64ffccd6f879a1989b09119d357) — `Net.Clone()`: allocate a new `Tracks` array and clone elements from `Tracks[i]`.
+- [`f538f0c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f538f0cb5899116eb9a8d76a3f0b49638a03325a) — `VanillaForbiddenAdded`: track native Forbidden bits added by ANR and remove only those during Undo.
+- [`107c16d`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/107c16da16a89cd70cef1936b22dd3da5c3d9a4b) — `UndoExtend()`: use `lane.m_laneProps?.m_props` to handle missing lane prop containers.
+
+## 4.0.6.2 — flag selectors and Race Day flags
+
+- [`a613352`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a6133526c171117306c67149a7d8ea647be52321) — `BitMaskPanel` / `MultiBitMaskPanel`: update only toggled bits, preserving hidden and unedited flags.
+- [`8bf9d4a`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8bf9d4a26c07c2c8422d0fa47e1bbad610c9b5a9) — `NetNodeFlags2` / `NetNodeFlagsLong`: expose five native Race Day event flags in the Asset Editor.
+
+## 4.0.6.1 — lane rendering and inversion
+
+- [`4f8b67c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/4f8b67c549905d1370e0fae3730a16399b026e99) — `SeedIndex` / `GetSeed()`: unify lane prop random seeds across rendering, group counting and population.
+- [`c40d439`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c40d439ddd5bc03836edf1206f01454474f414e5) — `CheckFlags()` / `StateT.Init()`: pass native `invert` and correct lane direction with `IsGoingBackward() != invert`.
+
+## 4.0.6.0 — 2026-11-25 (Release, WS Alpha) — track rendering, overlays and lifecycle
+
+- [`1ffd3b6`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/1ffd3b69f5ab0de7852275e1c28a2572e9c7f381) — `GenerateRenderData()` / `TrackRenderData.RenderInstance()`: propagate `ObjectColor` and correct LOD batch color assignment.
+- [`90842f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/90842f9474c8afb90999a4f864303f5121aeeb24) — `CheckFlagsForRender()` / `RenderDirectionPatch.Apply()`: select segment direction using native Fence inversion flags.
+- [`a470d2c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a470d2c0feeb98de4196c3f2f520174db64a5cd6) — `SegmentOverlay` / `NetSegment.RenderSegments()`: inject overlays after the selected detail-mesh draw, preserving final direction.
+- [`f326b74`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f326b74e53bd751b68a12e143295b042f1827c4a) — `NodeOverlay.PatchOrdinaryBend()` / `BendOverlayPatch`: restore Ordinary Bend overlays in `NetNode.RenderSegments()`.
+- [`1a56d54`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/1a56d54e37385130ccffa6d8599df41c2d377160) — `ThreadingExtensions` / `NetworkExtensionManager.RawInstance`: call `SimulationStep()` without recreating the manager.
+- [`c520e13`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c520e130bd5b318aded262a3a02ecb9bc98b8838) — `AdaptiveRoads.csproj`: set the assembly version to `4.0.6.0`.
+
+Source tag: [`alpha-4.0.6.0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.0).
+
+## 4.0.5.54 — 2026-11-25 (Debug, GitHub install zip) — track rendering, overlays and lifecycle
+
+- [`a1e0225`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a1e0225) — `GenerateRenderData()` / `TrackRenderData.RenderInstance()`: propagate `ObjectColor` and correct LOD batch color assignment.
+- [`8220afb`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8220afb) — `CheckFlagsForRender()` / `RenderDirectionPatch.Apply()`: select segment direction using native Fence inversion flags.
+- [`edcf786`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/edcf786) — `SegmentOverlay` / `NetSegment.RenderSegments()`: inject overlays after the selected detail-mesh draw, preserving final direction.
+- [`76eb676`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/76eb676) — `NodeOverlay.PatchOrdinaryBend()` / `BendOverlayPatch`: restore Ordinary Bend overlays in `NetNode.RenderSegments()`.
+- [`372cfc0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/372cfc0) — `ThreadingExtensions` / `NetworkExtensionManager.RawInstance`: call `SimulationStep()` without recreating the manager.
+- [`69b9c17`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/69b9c172cfa3fc41b7d8bbccb63a8659634f42ae) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.sha256).
+
+## 4.0.5.47 — 2026-11-15 (Debug, WS Alpha) — junction colors and lifecycle fixes
 
 - [`b61c8a3`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b61c8a3) — `RefreshJunctionDataPatch`: initialize `m_dataColor1` using `NetAI.GetObjectColor()`.
 - [`b7a5d4a`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b7a5d4a) — `LifeCycle` / `NetworkExtensionManager`: event subscriptions and cleanup; `PWModifier.Release()` correction.
 - [`4fcc115`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/4fcc115) — Clean up Conflict Guard comments and `BUILD_INFO.md` generation.
 - [`a696e38`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a696e38) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.47-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.47-INSTALL.sha256).
 
-## 4.0.5.43 — 2026-11-03 (Debug)
+## 4.0.5.43 — 2026-11-03 (Debug, WS Alpha) — junction patch and mod compatibility
 
-- [`520a5cd`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/520a5cd) — Correct `GetLDArg()` handling in junction patches.
-- [`25996ef`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/25996ef) — Restore integration with Hide TM:PE Crosswalks Renewed and Hide TM:PE Unconnected Tracks Renewed.
-- [`737d0ac`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/737d0ac) — Update Build/Deploy configuration.
-- [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.sha256).
+- [`42caf37`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/42caf37dff68114bc323a0e7dca0b6cf78fe21e0) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.sha256): Debug, `clean` sources; ANR [`cdc4840`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/cdc48409a20e0a86b556c4670a496b3b0b3fcd0f), KianCommons [`9edb716`](https://github.com/SirSheikhsPears/KianCommons/commit/9edb71664bfc333cd6aecca6f503d187e58b58ea).
+- [`c9047a4` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c9047a4bb8ea3fcd6e4ae1f0f48b86989aba677a) / [`520a5cd` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/520a5cdf9e0e2fa0d4b40e6741b226d735b1b2e9) — `RefreshJunctionDataPatch.cs`: replace `Ldarga` with `GetLDArg(method, "data")`.
+- [`d8754b0` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d8754b038442e68a50b3a123ddf0f17d059f7437) / [`25996ef` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/25996ef5a59894bbf8a6118d414aaa5589c10ab5) / KianCommons [`9edb716`](https://github.com/SirSheikhsPears/KianCommons/commit/9edb71664bfc333cd6aecca6f503d187e58b58ea) — `GetPlugin()`: update detection for `HideCrosswalksRenewed` and `HideUnconnectedTracksRenewed`; remove obsolete `HideCrosswalksPatch.cs`.
+- [`cdc4840` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/cdc48409a20e0a86b556c4670a496b3b0b3fcd0f) / [`737d0ac` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/737d0ac0730cbc33ff3f207f07127e5f17d31c74) — `scripts/anr_build.py` / `scripts/anr_common.py`: update archive manifest validation and install ZIP export.
 
-## 4.0.5.40 — 2026-11-02 (Debug)
+## 4.0.5.40 — 2026-11-02 (Debug) — Conflict Guard and inactive-mod notices
 
 - [`8249739`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8249739b5a1265e4ec8c05d6c774ababe85ac2ca) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.40-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.40-INSTALL.sha256): 12 files + `BUILD_INFO.md` in a versioned folder; Debug, `clean` source: ANR [`a5fe0f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a5fe0f9c4ee4794a876b9f4f42ac85a32eed7538), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
 - [`20a6958`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/20a6958a03c3843197303155121dbfb2b1c25de6) — `ConflictGuard.RequestEnable()` / `RequestDisable()`, `ConflictGuardDependency.Inspect()`, `ConflictGuardNotice` / `ConflictGuardText`: AN conflict detection, TM:PE dependency checks, guarded initialization, modal warnings and native/Skyve AutoLoad control.
 - [`a5fe0f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a5fe0f9c4ee4794a876b9f4f42ac85a32eed7538) — `InactiveNoticeBootstrap.TrySchedule()`, `InactiveNoticeGate.Update()`, `InactiveNotice.TryOpen()`: disabled ANR detection, startup UI readiness, modal notification and Direct Load integration.
 
-## 4.0.5.9 — 2026-10-26 (experimental Debug)
+## 4.0.5.9 — 2026-10-26 (experimental Debug) — install packaging and source preparation
 
 - [`15a82ab`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/15a82ab5848e8b4e6b14fda1baabdff8449be13b) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.9-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.9-INSTALL.sha256): 12 files in a versioned folder; Debug, `clean` source: ANR [`3fc78f1`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/3fc78f1c9f59f053b74941cf3fae15d5ef9fdae6), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
 - [`ce9e66c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/ce9e66c6f5ecdfe3c3443950a2269ea2bee6749c) — `master` merged into `test-builds`; previous test ZIP preserved.
 - Source preparation: [`3fc78f1`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/3fc78f1c9f59f053b74941cf3fae15d5ef9fdae6), [`15a6a31`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/15a6a317b5d738cdeacdf185b75e4635ac9a7048), [`a563736`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a563736b4b163de73245930734c2ecc5e8f429e9), [`07d9864`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/07d98640166d0913316dd1202696d5c49eada925), [`7d8c0b4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/7d8c0b47640b1ee06c4898530a268415d129862f).
 
-## 4.0.5.0-TEST — 2026-10-08 (experimental)
+## 4.0.5.0-TEST — 2026-10-08 (experimental Debug)
 
-- [`32a539f`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/32a539f49ad5cc72843b22243317bcb00e241824) — historical [test ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/AdaptiveNetworks-4.0.5.0-TEST.zip); unchanged. Initial testing requested for Direct Connect/Bend, TM:PE and Network Skins Continued.
+- [`32a539f`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/32a539f49ad5cc72843b22243317bcb00e241824) — historical [test ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/AdaptiveNetworks-4.0.5.0-TEST.zip); unchanged. Initial testing for Direct Connect/Bend, TM:PE and Network Skins Continued.
 
 ## Race Day port — source changes since TheMadisonian
 
