@@ -8,6 +8,7 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
 
     public class BitMaskPanel : BitMaskPanelBase {
         internal FlagDataT FlagData;
+        private long? checksAtOpen;
 
         public override void OnDestroy() {
             ReflectionHelpers.SetAllDeclaredFieldsToNull(this);
@@ -24,6 +25,8 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
                 Log.Called($"container:{container}, label:{label}, enumType:{flagData.EnumType}");
                 var subPanel = UIView.GetAView().AddUIComponent(typeof(BitMaskPanel)) as BitMaskPanel;
                 subPanel.FlagData = flagData;
+                if (flagData.EnumType != typeof(VehicleInfo.VehicleCategory))
+                    subPanel.DropDown.eventDropdownOpen += subPanel.RememberChecks;
                 subPanel.Target = roadEditorPanel.GetTarget();
                 subPanel.Label.text = label + ":";
                 subPanel.Hint = hint;
@@ -41,6 +44,7 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
             }
         }
 
+
         protected override void Initialize() {
             try {
                 //Disable();
@@ -52,10 +56,19 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
             }
         }
 
+        private void RememberChecks(UICheckboxDropDown dd, UIScrollablePanel popup, ref bool overridden) {
+            checksAtOpen = GetCheckedFlags();
+        }
 
         protected override void OnAfterDropdownClose(UICheckboxDropDown checkboxdropdown) {
             try {
-                SetValue(GetCheckedFlags());
+                var initial = checksAtOpen;
+                checksAtOpen = null;
+                if (FlagData.EnumType == typeof(VehicleInfo.VehicleCategory)) {
+                    SetValue(GetCheckedFlags());
+                } else if (initial.HasValue && FlagData.SetCheckedValue(initial.Value, GetCheckedFlags())) {
+                    OnPropertyChanged();
+                }
                 UpdateText();
             } catch (Exception ex) {
                 ex.Log();

@@ -7,6 +7,7 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
 
     public class MultiBitMaskPanel : BitMaskPanelBase {
         internal FlagDataT[] FlagDatas;
+        private long[] checksAtOpen;
 
         public override void OnDestroy() {
             ReflectionHelpers.SetAllDeclaredFieldsToNull(this);
@@ -22,6 +23,7 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
             Log.Called($"container:{container}, label:{label}");
             var subPanel = UIView.GetAView().AddUIComponent(typeof(MultiBitMaskPanel)) as MultiBitMaskPanel;
             subPanel.FlagDatas = flagDatas;
+            subPanel.DropDown.eventDropdownOpen += subPanel.RememberChecks;
             subPanel.Label.text = label + ":";
             subPanel.Hint = hint;
             subPanel.Target = roadEditorPanel.GetTarget();
@@ -47,9 +49,21 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
             }
         }
 
+        private void RememberChecks(UICheckboxDropDown dd, UIScrollablePanel popup, ref bool overridden) {
+            checksAtOpen = GetCheckedFlags();
+        }
+
         protected override void OnAfterDropdownClose(UICheckboxDropDown checkboxdropdown) {
             try {
-                SetValue(GetCheckedFlags());
+                var initial = checksAtOpen;
+                checksAtOpen = null;
+                if (initial != null) {
+                    var selected = GetCheckedFlags();
+                    for (int i = 0; i < FlagDatas.Length; ++i) {
+                        if (FlagDatas[i].SetCheckedValue(initial[i], selected[i]))
+                            OnPropertyChanged();
+                    }
+                }
                 UpdateText();
             } catch (Exception ex) {
                 ex.Log();
