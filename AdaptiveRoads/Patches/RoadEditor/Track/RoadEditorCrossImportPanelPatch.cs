@@ -19,6 +19,8 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
 
     [HarmonyPatch(typeof(RoadEditorCrossImportPanel))]
     public static class RoadEditorCrossImportPanelPatch {
+        private const string ModelSearchName = "ANRImportModelSearch";
+
         [HarmonyPatch("HasModels")]
         [HarmonyPostfix]
         public static void HasModelsPostfix(NetInfo info, ref bool __result) {
@@ -54,21 +56,23 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
         [HarmonyPatch("PopulateModelList")]
         [HarmonyPostfix]
         public static void PopulateModelListPostfix(
+            RoadEditorCrossImportPanel __instance,
             UIListBox ___m_ModelListbox,
             UIListBox ___m_RoadListbox,
             UIButton ___m_ImportButton,
             NetInfo[] ___m_FilteredRoads,
             ref RoadEditorCrossImportPanel.ModelWrapper[] ___m_FilteredModels) {
+            var modelSearch = __instance.component.Find<EditorTextField>(ModelSearchName);
+            if (modelSearch != null) modelSearch.objectUserData = null;
             int index = ___m_RoadListbox.selectedIndex;
             if (___m_FilteredRoads == null || index < 0 || index >= ___m_FilteredRoads.Length) return;
             NetInfo netInfo = ___m_FilteredRoads[index];
 
             var infoExt = netInfo?.GetMetaData();
-            if((infoExt?.Tracks).IsNullorEmpty()) return;
 
             var modelWrappers = new List<RoadEditorCrossImportPanel.ModelWrapper>(10);
             var listboxItems = new List<string>(10);
-            foreach(var trackInfo in infoExt.Tracks) {
+            foreach(var trackInfo in infoExt?.Tracks ?? Enumerable.Empty<NetInfoExtionsion.Track>()) {
                 if(trackInfo.m_material.shader ) {
                     var segmentInfo = new NetInfo.Segment {
                         m_material = trackInfo.m_material,
@@ -81,15 +85,30 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
                     listboxItems.Add(modelWrapper.Name + " (Track)");
                 }
             }
-            if(modelWrappers.Count == 0) return;
-
-            ___m_FilteredModels = ___m_FilteredModels.Concat(modelWrappers).ToArray(); ;
-            ___m_ModelListbox.items = ___m_ModelListbox.items.Concat(listboxItems).ToArray();
-
-            if(___m_ModelListbox.items.Length > 0) {
+            if(modelWrappers.Count != 0) {
+                ___m_FilteredModels = ___m_FilteredModels.Concat(modelWrappers).ToArray(); ;
+                ___m_ModelListbox.items = ___m_ModelListbox.items.Concat(listboxItems).ToArray();
                 ___m_ModelListbox.selectedIndex = 0;
                 ___m_ImportButton.Enable();
             }
+            if (modelSearch == null) return;
+            var allModels = ___m_FilteredModels;
+            var allLabels = ___m_ModelListbox.items;
+            var modelData = GetField<RoadEditorCrossImportPanel>("m_FilteredModels");
+            int[] visible = null;
+            void FilterModels(string query) {
+                int selected = ___m_ModelListbox.selectedIndex;
+                if (selected >= 0 && visible != null) selected = visible[selected];
+                var matches = MatchTerms(query);
+                visible = Enumerable.Range(0, allModels.Length).Where(k => matches(allLabels[k])).ToArray();
+                modelData.SetValue(__instance, visible.Select(k => allModels[k]).ToArray());
+                ___m_ModelListbox.items = visible.Select(k => allLabels[k]).ToArray();
+                int next = Array.IndexOf(visible, selected);
+                ___m_ModelListbox.selectedIndex = next < 0 && visible.Length != 0 ? 0 : next;
+                ___m_ImportButton.isEnabled = visible.Length != 0;
+            }
+            modelSearch.objectUserData = (Action<string>)FilterModels;
+            if (modelSearch.text.Length != 0) FilterModels(modelSearch.text);
         }
 
         [HarmonyPatch("PopulateRoadList")]
@@ -107,19 +126,27 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
             }
         }
 
+        private static Func<string, bool> MatchTerms(string query) {
+            var terms = query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim('*')).ToArray();
+            return name => terms.All(t => name.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
         private static void SetupSearch(RoadEditorCrossImportPanel panel, UIListBox roads, NetInfo[] allRoads) {
             const string name = "ANRImportRoadSearch";
             var search = panel.component.Find<EditorTextField>(name);
+            var modelSearch = panel.component.Find<EditorTextField>(ModelSearchName);
             if (search == null) {
-                search = AddSearch(roads, name);
+                search = AddSearch(roads, name, out modelSearch);
                 PropertyChangedEventHandler<string> changed = (field, text) => (field.objectUserData as Action<string>)?.Invoke(text);
                 search.eventTextChanged += changed;
                 search.eventTextCancelled += changed;
-                panel.component.eventVisibilityChanged += (_, visible) => { if (!visible) search.objectUserData = null; };
+                modelSearch.eventTextChanged += changed;
+                modelSearch.eventTextCancelled += changed;
+                panel.component.eventVisibilityChanged += (_, visible) => { if (!visible) search.objectUserData = modelSearch.objectUserData = null; };
             }
 
-            search.objectUserData = null;
-            search.text = string.Empty;
+            search.objectUserData = modelSearch.objectUserData = null;
+            search.text = modelSearch.text = string.Empty;
             var allLabels = roads.items;
             var visibleRoads = allRoads;
             string previous = string.Empty;
@@ -136,8 +163,9 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
                 if (query.Length != 0) {
                     var hits = new List<NetInfo>();
                     var captions = new List<string>();
+                    var matches = MatchTerms(query);
                     for (int k = 0; k < allRoads.Length; ++k) {
-                        if (allRoads[k].name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        if (!matches(allRoads[k].name)) continue;
                         hits.Add(allRoads[k]);
                         captions.Add(allLabels[k]);
                     }
@@ -160,12 +188,10 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
             });
         }
 
-        private static EditorTextField AddSearch(UIListBox roads, string name) {
+        private static EditorTextField AddSearch(UIListBox roads, string name, out EditorTextField modelSearch) {
             var contents = roads.parent;
             var root = contents.parent;
             var top = contents.relativePosition;
-            var field = root.AddUIComponent<EditorTextField>();
-            field.cachedName = name;
             var anchor = contents.anchor;
             try {
                 contents.anchor = UIAnchorStyle.Left | UIAnchorStyle.Bottom;
@@ -174,12 +200,25 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
                 contents.anchor = anchor;
             }
             contents.relativePosition = top + new Vector3(0f, 28f);
-            field.size = new Vector2(roads.width, 24f);
-            field.horizontalAlignment = UIHorizontalAlignment.Left;
-            field.relativePosition = top + new Vector3(roads.relativePosition.x, 2f);
-            field.zOrder = contents.zOrder;
+            EditorTextField AddField(UIListBox list, string fieldName) {
+                var icon = root.AddUIComponent<UISprite>();
+                icon.atlas = KianCommons.UI.TextureUtil.Ingame;
+                icon.spriteName = "ContentManagerSearch";
+                icon.size = new Vector2(20f, 20f);
+                icon.relativePosition = top + new Vector3(list.relativePosition.x, 4f);
+                icon.isInteractive = false;
+                var field = root.AddUIComponent<EditorTextField>();
+                field.cachedName = fieldName;
+                field.size = new Vector2(list.width - 24f, 24f);
+                field.horizontalAlignment = UIHorizontalAlignment.Left;
+                field.relativePosition = top + new Vector3(list.relativePosition.x + 24f, 2f);
+                field.zOrder = contents.zOrder;
+                return field;
+            }
+            var roadSearch = AddField(roads, name);
+            modelSearch = AddField(contents.Find<UIListBox>("ModelListBox"), ModelSearchName);
             root.CenterToParent();
-            return field;
+            return roadSearch;
         }
 
         [HarmonyPatch("PopulateRoadList")]
