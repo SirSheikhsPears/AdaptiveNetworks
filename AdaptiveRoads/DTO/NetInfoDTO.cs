@@ -118,6 +118,10 @@ namespace AdaptiveRoads.DTO {
             public NetSegment.Flags m_forwardForbidden;
             public NetSegment.Flags m_backwardRequired;
             public NetSegment.Flags m_backwardForbidden;
+            public NetSegment.Flags2 m_forwardRequired2;
+            public NetSegment.Flags2 m_forwardForbidden2;
+            public NetSegment.Flags2 m_backwardRequired2;
+            public NetSegment.Flags2 m_backwardForbidden2;
             public bool m_emptyTransparent;
             public bool m_disableBendNodes;
 
