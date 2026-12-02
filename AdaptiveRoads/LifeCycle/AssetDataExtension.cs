@@ -99,8 +99,11 @@ namespace AdaptiveRoads.LifeCycle {
                 AssetData.TakeSnapshot();
                 Log.Debug($"AssetDataExtension.BeforeSave(): reversing ...");
                 SimulationManager.instance.ForcedSimulationPaused = true;
+                // Capture all elevations before marking any shared native slot.
                 foreach (var info in NetInfoExtionsion.EditedNetInfos)
-                    info.ApplyVanillaForbidden();
+                    info.GetMetaData().VanillaForbiddenAdded = info.GetVanillaForbiddenAdditions();
+                foreach (var info in NetInfoExtionsion.EditedNetInfos)
+                    info.ChangeVanillaForbidden(info.GetMetaData().VanillaForbiddenAdded, apply: true);
                 NetInfoExtionsion.UndoExtend_EditedNetInfos();
             } catch (Exception e) {
                 Log.Exception(e);
@@ -113,9 +116,6 @@ namespace AdaptiveRoads.LifeCycle {
             try {
                 if(ModSettings.VanillaMode || !InRoadEditor) return;
                 Log.Debug($"AfterSave re extending ...");
-                foreach(var info in NetInfoExtionsion.EditedNetInfos) {
-                    info.UndoVanillaForbidden();
-                }
                 AssetData.ApplySnapshot();
                 NetInfoExtionsion.InvokeEditPrefabChanged();
             } catch(Exception e) {

@@ -103,6 +103,9 @@ namespace AdaptiveRoads.Manager {
             [NonSerialized]
             public NetInfo ParentInfo;
 
+            // Null for legacy data, empty for no additions, otherwise one added mask per native slot.
+            internal int[] VanillaForbiddenAdded;
+
             // serialize CustomConnectGroups
             public string[] ConnectGroups {
                 get => CustomConnectGroups.Selected;

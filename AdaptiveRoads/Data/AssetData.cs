@@ -49,6 +49,8 @@ namespace AdaptiveRoads.Manager {
             public void Apply(NetInfo info) {
                 try {
                     Assertion.Assert(info != null, "info)");
+                    if (info.GetMetaData()?.VanillaForbiddenAdded?.Length != 0)
+                        info.ChangeVanillaForbidden(NetData?.VanillaForbiddenAdded, apply: false);
                     info.EnsureExtended();
                     for (int i = 0; i < Nodes.Count; ++i)
                         (info.m_nodes[i] as IInfoExtended).SetMetaData(Nodes[i]);
@@ -60,6 +62,7 @@ namespace AdaptiveRoads.Manager {
                     info.SetMetedata(net);
 
                     if (net != null) {
+                        net.VanillaForbiddenAdded = new int[0];
                         net.Lanes = new NetInfoExtionsion.LaneCollection(info, Lanes);
                     }
 
@@ -180,9 +183,6 @@ namespace AdaptiveRoads.Manager {
             NetInfo bridge = AssetEditorRoadUtils.TryGetBridge(groundInfo);
             NetInfo slope = AssetEditorRoadUtils.TryGetSlope(groundInfo);
             NetInfo tunnel = AssetEditorRoadUtils.TryGetTunnel(groundInfo);
-
-            foreach (var info in NetInfoExtionsion.AllElevations(groundInfo))
-                info.UndoVanillaForbidden();
 
             assetData.Ground?.Apply(groundInfo);
             assetData.Elevated?.Apply(elevated);

@@ -85,15 +85,28 @@ namespace AdaptiveRoads.Manager {
         const NetSegment.Flags vanillaSegment = NetSegment.Flags.AccessFailed | NetSegment.Flags.Deleted;
         const NetLane.Flags vanillaLane = NetLane.Flags.Created | NetLane.Flags.Deleted;
 
-        public static void ApplyVanillaForbidden(this NetInfo info) {
+        internal static int[] GetVanillaForbiddenAdditions(this NetInfo info) {
+            var pending = info.GetMetaData()?.VanillaForbiddenAdded;
+            if (pending != null && pending.Length != 0) return pending;
+
+            int[] added = null;
+            int slot = 0;
+            void Record(int index, int required, int marker) {
+                int missing = marker & ~required;
+                if (missing == 0) return;
+                if (added == null)
+                    added = new int[info.m_nodes.Length + 2 * info.m_segments.Length + IterateProps(info).Count()];
+                added[index] = missing;
+            }
             foreach(var node in info.m_nodes) {
                 if(node.GetMetaData() is Node metadata) {
                     bool vanillaForbidden = metadata.SegmentFlags.Forbidden.IsFlagSet(NetSegmentExt.Flags.Vanilla);
                     vanillaForbidden |= metadata.NodeFlags.Forbidden.IsFlagSet(NetNodeExt.Flags.Vanilla);
                     vanillaForbidden |= metadata.SegmentEndFlags.Forbidden.IsFlagSet(NetSegmentEnd.Flags.Vanilla);
                     if(vanillaForbidden)
-                        node.m_flagsRequired |= vanillaNode;
+                        Record(slot, (int)node.m_flagsRequired, (int)vanillaNode);
                 }
+                ++slot;
             }
             foreach(var segment in info.m_segments) {
                 if(segment.GetMetaData() is Segment metadata) {
@@ -105,10 +118,11 @@ namespace AdaptiveRoads.Manager {
                     backwardVanillaForbidden |= vanillaForbidden;
 
                     if(forwardVanillaForbidden)
-                        segment.m_forwardRequired |= vanillaSegment;
+                        Record(slot, (int)segment.m_forwardRequired, (int)vanillaSegment);
                     if(backwardVanillaForbidden)
-                        segment.m_backwardRequired |= vanillaSegment;
+                        Record(slot + 1, (int)segment.m_backwardRequired, (int)vanillaSegment);
                 }
+                slot += 2;
             }
             foreach(var prop in IterateProps(info)) {
                 if(prop.GetMetaData() is LaneProp metadata) {
@@ -120,26 +134,47 @@ namespace AdaptiveRoads.Manager {
                     vanillaForbidden |= metadata.SegmentEndFlags.Forbidden.IsFlagSet(NetSegmentEnd.Flags.Vanilla);
 
                     if(vanillaForbidden)
-                        prop.m_flagsRequired |= vanillaLane;
+                        Record(slot, (int)prop.m_flagsRequired, (int)vanillaLane);
                 }
+                ++slot;
             }
+            return added ?? new int[0];
+        }
+
+        public static void ApplyVanillaForbidden(this NetInfo info) {
+            var added = info.GetVanillaForbiddenAdditions();
+            if (added.Length == 0) return;
+            info.GetOrCreateMetaData().VanillaForbiddenAdded = added;
+            info.ChangeVanillaForbidden(added, apply: true);
         }
 
         public static void UndoVanillaForbidden(this NetInfo info) {
-            foreach(var node in info.m_nodes) {
-                if(node.m_flagsRequired.CheckFlags(vanillaNode))
-                    node.m_flagsRequired &= ~vanillaNode;
+            var net = info.GetMetaData();
+            var added = net?.VanillaForbiddenAdded;
+            if (added == null || added.Length == 0) return;
+            info.ChangeVanillaForbidden(added, apply: false);
+            net.VanillaForbiddenAdded = new int[0];
+        }
+
+        internal static void ChangeVanillaForbidden(this NetInfo info, int[] added, bool apply) {
+            if (added != null && added.Length == 0) return;
+            if (added != null && added.Length != info.m_nodes.Length + 2 * info.m_segments.Length + IterateProps(info).Count())
+                throw new InvalidOperationException("Vanilla Forbidden masks do not match the prefab.");
+            int slot = 0;
+            int Change(int required, int marker) {
+                if (added == null)
+                    return (required & marker) == marker ? required & ~marker : required;
+                int delta = added[slot++] & marker;
+                return apply ? required | delta : required & ~delta;
             }
-            foreach(var segment in info.m_segments) {
-                if(segment.m_forwardRequired.CheckFlags(vanillaSegment))
-                    segment.m_forwardRequired &= ~vanillaSegment;
-                if(segment.m_backwardRequired.CheckFlags(vanillaSegment))
-                    segment.m_backwardRequired &= ~vanillaSegment;
+            foreach (var node in info.m_nodes)
+                node.m_flagsRequired = (NetNode.Flags)Change((int)node.m_flagsRequired, (int)vanillaNode);
+            foreach (var segment in info.m_segments) {
+                segment.m_forwardRequired = (NetSegment.Flags)Change((int)segment.m_forwardRequired, (int)vanillaSegment);
+                segment.m_backwardRequired = (NetSegment.Flags)Change((int)segment.m_backwardRequired, (int)vanillaSegment);
             }
-            foreach(var prop in IterateProps(info)) {
-                if(prop.m_flagsRequired.CheckFlags(vanillaLane))
-                    prop.m_flagsRequired &= ~vanillaLane;
-            }
+            foreach (var prop in IterateProps(info))
+                prop.m_flagsRequired = (NetLane.Flags)Change((int)prop.m_flagsRequired, (int)vanillaLane);
         }
 
         public static void EnsureExtended(this NetInfo netInfo, bool recalculate = false) {
