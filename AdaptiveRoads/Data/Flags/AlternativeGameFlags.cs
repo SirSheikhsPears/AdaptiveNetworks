@@ -332,6 +332,11 @@ namespace AdaptiveRoads.Manager {
 
         [Hint("road ends in pedestrian zone streets and acts like an end node")]
         RegularRoadEnd = 0x4,
+        EventClosed = (int)NetNode.Flags2.EventClosed,
+        EventActive = (int)NetNode.Flags2.EventActive,
+        EventBarriers = (int)NetNode.Flags2.EventBarriers,
+        EventBarrierHeavy = (int)NetNode.Flags2.EventBarrierHeavy,
+        EventBarrierLight = (int)NetNode.Flags2.EventBarrierLight,
     }
 
     [Flags]
@@ -456,6 +461,11 @@ namespace AdaptiveRoads.Manager {
 
         [Hint("Node contains both pedestrian and none-pedestrian streets")]
         PedestrianStreetTransition = 0x200000000L,
+        EventClosed = (long)NetNode.FlagsLong.EventClosed,
+        EventActive = (long)NetNode.FlagsLong.EventActive,
+        EventBarriers = (long)NetNode.FlagsLong.EventBarriers,
+        EventBarrierHeavy = (long)NetNode.FlagsLong.EventBarrierHeavy,
+        EventBarrierLight = (long)NetNode.FlagsLong.EventBarrierLight,
 
         OneWayOutTrafficLights = OneWayOut | TrafficLights,
         UndergroundTransition = Underground | Transition,
