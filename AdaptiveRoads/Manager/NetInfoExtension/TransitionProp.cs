@@ -51,9 +51,10 @@ namespace AdaptiveRoads.Manager {
                 get => m_tree?.name;
                 set => m_tree = FindLoaded<TreeInfo>(value);
             }
-            Vector3Serializable Position {
+            [XmlIgnore]
+            public Vector3Serializable Position {
                 get => m_position;
-                set => m_position = Position;
+                set => m_position = value;
             }
             #endregion
 
@@ -101,6 +102,7 @@ namespace AdaptiveRoads.Manager {
             [NonSerialized][XmlIgnore]
             public TreeInfo m_finalTree;
 
+            [NonSerialized]
             [CustomizableProperty("Position")]
             public Vector3 m_position;
 
