@@ -129,6 +129,7 @@ namespace AdaptiveRoads.LifeCycle {
 
         public static void HotReload() {
             if (!ConflictGuard.CanRun) return;
+            var laneNames = new Dictionary<NetInfo, NetInfoExtionsion.Net>();
             try {
                 LogCalled();
                 var prefabs2UserData = PluginUtil.GetLoadOrderMod()
@@ -144,6 +145,10 @@ namespace AdaptiveRoads.LifeCycle {
                 }
                 NetInfo editPrefab = ToolsModifierControl.toolController.m_editPrefabInfo as NetInfo;
                 Log.Debug("editPrefab=" + editPrefab);
+                foreach (var info in NetInfoExtionsion.AllElevations(editPrefab)) {
+                    var net = info.GetMetaData();
+                    if (net?.CustomLaneFlagNames0 != null || net?.CustomLaneFlagNames != null) laneNames[info] = net;
+                }
 
                 // load all assets loaded during level load
                 foreach (var prefab2UserData in prefabs2UserData) {
@@ -189,6 +194,14 @@ namespace AdaptiveRoads.LifeCycle {
                 }
             } catch (Exception ex) {
                 Log.Exception(ex);
+            } finally {
+                foreach (var pair in laneNames) {
+                    var current = pair.Key.GetOrCreateMetaData();
+                    if (!ReferenceEquals(current, pair.Value)) {
+                        current.ParentInfo = pair.Key;
+                        current.CopyLaneNames(pair.Value);
+                    }
+                }
             }
         }
 

@@ -100,7 +100,9 @@ namespace AdaptiveRoads.Manager {
                         }
                     }
 
-                    target.SetMetedata(source.GetMetaData()?.Clone());
+                    var net = source.GetMetaData()?.Clone();
+                    if (net != null) net.CustomLaneFlagNames0 = null;
+                    target.SetMetedata(net);
                     target.RecalculateMetaData();
                 } catch (Exception ex) { ex.Log(); }
             }
