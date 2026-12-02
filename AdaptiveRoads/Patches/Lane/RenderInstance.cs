@@ -23,6 +23,7 @@ public static class RenderInstance {
         try {
             var codes = TranspilerUtils.ToCodeList(instructions);
             CheckPropFlagsCommons.PatchCheckFlags(codes, original, il);
+            SeedIndexCommons.Patch(codes, original);
             Log.Info($"{ReflectionHelpers.ThisMethod} patched {original} successfully!");
             return codes;
         } catch (Exception e) {
@@ -41,7 +42,6 @@ public static class RenderInstanceOverlayPatch {
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original) {
         try {
             var codes = TranspilerUtils.ToCodeList(instructions);
-            SeedIndexCommons.Patch(codes, original);
             PropOverlay.Patch(codes, original);
             TreeOverlay.Patch(codes, original);
             Log.Info($"{ReflectionHelpers.ThisMethod} patched {original} successfully!");
