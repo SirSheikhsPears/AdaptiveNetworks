@@ -25,12 +25,12 @@ namespace AdaptiveRoads.Patches.Lane {
 
             public UserData SegmentUserData;
 
-            public void Init(NetInfo.Lane laneInfo, uint laneID) {
+            public void Init(NetInfo.Lane laneInfo, uint laneID, bool invert) {
                 ushort segmentID = laneID.ToLane().m_segment;
                 ref NetSegment segment = ref segmentID.ToSegment();
                 ref NetLane netLane = ref laneID.ToLane();
 
-                bool reverse = segment.IsInvert() != laneInfo.IsGoingBackward(); // xor
+                bool reverse = laneInfo.IsGoingBackward() != invert; // display direction XOR once
 
                 ushort startNodeID = !reverse ? segment.m_startNode : segment.m_endNode; // tail
                 ushort endNodeID = reverse ? segment.m_startNode : segment.m_endNode; // head
@@ -62,7 +62,7 @@ namespace AdaptiveRoads.Patches.Lane {
 #endif
 
         // Performance critical
-        public static bool CheckFlags(NetLaneProps.Prop prop, NetInfo.Lane laneInfo, uint laneID, ref StateT state) {
+        public static bool CheckFlags(NetLaneProps.Prop prop, NetInfo.Lane laneInfo, uint laneID, bool invert, ref StateT state) {
 #if DEBUG
             timer.Start();
 #endif
@@ -81,7 +81,7 @@ namespace AdaptiveRoads.Patches.Lane {
 #if DEBUG
                 timer3.Start();
 #endif
-                if (!state.Initialized) state.Init(laneInfo, laneID);
+                if (!state.Initialized) state.Init(laneInfo, laneID, invert);
 #if DEBUG
                 timer3.Stop();
 #endif
@@ -116,6 +116,7 @@ namespace AdaptiveRoads.Patches.Lane {
             CodeInstruction LDLoc_prop = Build_LDLoc_PropInfo_FromSTLoc(codes, index);
             CodeInstruction LDArg_laneInfo = GetLDArg(method, "laneInfo");
             CodeInstruction LDArg_laneID = GetLDArg(method, "laneID");
+            CodeInstruction LDArg_invert = GetLDArg(method, "invert");
 
             var stateVar = il.DeclareLocal(typeof(StateT)); // variable type
             stateVar.SetLocalSymInfo("laneStateCache"); // variable name
@@ -126,6 +127,7 @@ namespace AdaptiveRoads.Patches.Lane {
                     LDLoc_prop,
                     LDArg_laneInfo,
                     LDArg_laneID,
+                    LDArg_invert,
                     LoadRefState,
                     new CodeInstruction(OpCodes.Call, mCheckFlagsExt),
                     new CodeInstruction(OpCodes.And),
