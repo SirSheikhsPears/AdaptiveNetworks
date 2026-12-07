@@ -44,16 +44,20 @@ namespace AdaptiveRoads.Patches.Node {
                     GetBendDCSegmentID(nodeID, out segmentID, out _);
             }
 
-            return CheckFlagsImpl(nodeInfoExt, nodeID, segmentID);
+            return CheckFlagsImpl(nodeInfoExt, nodeID, segmentID, !node.m_directConnect);
         }
 
-        static bool CheckFlagsImpl(NetInfoExtionsion.Node node, ushort nodeID, ushort segmentID) {
+        static bool CheckFlagsImpl(NetInfoExtionsion.Node node, ushort nodeID, ushort segmentID, bool ordinaryNode = false) {
             ref NetSegment netSegment = ref segmentID.ToSegment();
             ref NetNodeExt netNodeExt = ref NetworkExtensionManager.Instance.NodeBuffer[nodeID];
             ref NetSegmentExt netSegmentExt = ref NetworkExtensionManager.Instance.SegmentBuffer[segmentID];
             ref NetSegmentEnd netSegmentEnd = ref netSegmentExt.GetEnd(nodeID);
+            var endFlags = netSegmentEnd.m_flags;
+            if (ordinaryNode && NetUtil.LHT &&
+                ((node.SegmentFlags.Required | node.SegmentFlags.Forbidden) & NetSegmentExt.Flags.LeftHandTraffic) == 0)
+                endFlags ^= NetSegmentEnd.Flags.IsTailNode;
             return node.CheckFlags(
-                netNodeExt.m_flags, netSegmentEnd.m_flags,
+                netNodeExt.m_flags, endFlags,
                 netSegmentExt.m_flags, netSegment.m_flags,
                 netSegmentExt.UserData);
         }
