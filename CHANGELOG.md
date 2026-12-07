@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.6.7 — LHT node Tail/Head fix
+
+- [`e5b1da2`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/e5b1da2e0c9acfbac0fca2ce42adb32b687af5d8) — `CheckFlagsImpl()`: fix ordinary Node Tail/Head in LHT, preserving Direct Connect and explicit LHT conditions.
+
+## 4.0.6.6 — 2026-12-02 (Release — Steam Workshop Alpha / GitHub install 2026-12-03)
+
+- Optimized ALPHA build containing the accepted 4.0.6.1–4.0.6.5 fixes.
+- Source: [`c56c5bd`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c56c5bd194f3801f788fc993c24efe58d499458f) ([`alpha-4.0.6.6`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.6)).
+- [`f271b09`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f271b096a96705af235ee555d029724f6a0a104c) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.sha256).
+
 ## 4.0.6.5 — 2026-12-01 (Debug — GitHub install pending)
 
 Debug build for Cities: Skylines 1.21.2-f5. The date above is the build date.
