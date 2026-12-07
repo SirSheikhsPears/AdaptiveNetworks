@@ -37,7 +37,7 @@ Based on [TheMadisonian's Adaptive Networks](https://github.com/TheMadisonian/Ad
 ### GitHub branches
 
 - **[`master`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/master)** — **ANR Alpha** source code and ZIP install.
-- **[`test-builds`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/test-builds)** — **ANR Alpha** development sources, experimental installs and the [central CHANGELOG](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/CHANGELOG.md).
+- **[`test-builds`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/test-builds)** — **ANR Alpha** development sources, experimental installs and the [CHANGELOG.md](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/CHANGELOG.md).
 
 *After the first ANR Stable Workshop release, `master` will track Stable sources, a separate `Alpha` source branch will be introduced, and `test-builds` will remain the Alpha test-build distribution branch.*
 
