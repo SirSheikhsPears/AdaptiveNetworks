@@ -120,7 +120,7 @@ namespace AdaptiveRoads.UI {
                 var keymappingsPanel = general.AddKeymappingsPanel();
                 keymappingsPanel.AddKeymapping("Hotkey", Hotkey);
 
-                if ((inAssetEditor && CanUseLevel) || Helpers.InStartupMenu) {
+                if (inAssetEditor || Helpers.InStartupMenu) {
                     keymappingsPanel.AddKeymapping("VBS Hotkey", VBSHotkey);
 
                     VanillaModeToggle = general.AddCheckbox("Vanilla mode", !ARMode, delegate (bool vanillaMode) {
@@ -153,8 +153,11 @@ namespace AdaptiveRoads.UI {
                     WireScaleComponent.parent.isVisible = ThinWires.value;
                 }
 
-                if (CanUseLevel && !Helpers.InStartupMenu) {
+                if (!Helpers.InStartupMenu) {
                     var toggle = general.AddCheckbox("Left Hand Traffic", NetUtil.LHT, value => { if (CanUseLevel) RoadUtils.SetDirection(value); }) as UICheckBox;
+                    toggle.tooltip = inAssetEditor
+                        ? "Switches between left-hand and right-hand traffic to test networks in both traffic modes."
+                        : "Switches the traffic side of the current city between right- and left-hand traffic.\n\nWARNING: This may disrupt traffic, invalidate custom traffic rules and lane connections, and break public transport routes. Clear all vehicles in the city before switching. Do not overwrite your original save.";
                     toggle.eventVisibilityChanged += (_, __) => { if (CanUseLevel) toggle.isChecked = NetUtil.LHT; };
                 }
                 
@@ -175,7 +178,7 @@ namespace AdaptiveRoads.UI {
                     general.AddSavedToggle("hide floating hint box", HideHints);
                 }
 
-                if (CanUseLevel && !Helpers.InStartupMenu) {
+                if (!Helpers.InStartupMenu) {
 #if DEBUG
                     general.AddButton("Rebuild lods", () => { if (CanUseLevel) NetManager.instance.RebuildLods(); });
 #endif
