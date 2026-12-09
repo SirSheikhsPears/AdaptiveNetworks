@@ -30,7 +30,7 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
             if(infoExt == null) return;
 
             foreach(var track in infoExt.Tracks) {
-                if(track.m_material?.shader) {
+                if(track != null && track.m_material && track.m_material.shader) {
                     __result = true;
                     return;
                 }
@@ -73,7 +73,7 @@ namespace AdaptiveRoads.Patches.RoadEditor.Track {
             var modelWrappers = new List<RoadEditorCrossImportPanel.ModelWrapper>(10);
             var listboxItems = new List<string>(10);
             foreach(var trackInfo in infoExt?.Tracks ?? Enumerable.Empty<NetInfoExtionsion.Track>()) {
-                if(trackInfo.m_material.shader ) {
+                if(trackInfo != null && trackInfo.m_material && trackInfo.m_material.shader) {
                     var segmentInfo = new NetInfo.Segment {
                         m_material = trackInfo.m_material,
                         m_mesh = trackInfo.m_mesh,
