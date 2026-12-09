@@ -1,16 +1,28 @@
 # Changelog
 
-## 4.0.6.7 — LHT node Tail/Head fix
+## 4.0.6.10 — 2026-12-09 (Release -WS Alpha/ GitHub install 2026-12-09)
+
+- **Road Builder — OBJ compatibility:** [`20d8ecc`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/20d8ecceaaf7187399a6bcbd97659d71833a0f12), [`5e66e90`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/5e66e906bb18aae9b036ed90623cb4338b5292a8) — Fix malformed OBJ face indices in generated meshes and LODs; correctly resolve the Road Builder assembly for Harmony Postfix installation.
+
+- **Options UI — controls and LHT tooltips:** [`4791828`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/4791828f3485a97cc44e1e072ee4df709677f362), [`935af5c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/935af5cae9120f8072df996fc3000aa52472e76e) — Restore VBS/Vanilla and LHT/Refresh controls in their intended contexts; add correctly formatted LHT tooltips for City and Asset Editor.
+
+- **Asset Editor — Track cross-import:** [`fadc944`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/fadc944b61bebd6e14636a3ef0262a5f776c8c40) — Add null guards for Track, Material and Shader references in both model selection paths.
+
+Build source: [`935af5c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/935af5cae9120f8072df996fc3000aa52472e76e). KianCommons: `9edb716`. Configuration: `ALPHA`, `source_state: clean`.
+
+Build verification completed. Road Builder integration, Options UI, Track cross-import, CRP loading and City rendering checks passed.
+
+## 4.0.6.7 — LHT node Tail/Head fix (Release — WS Alpha / GitHub install 2026-12-07)
 
 - [`e5b1da2`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/e5b1da2e0c9acfbac0fca2ce42adb32b687af5d8) — `CheckFlagsImpl()`: fix ordinary Node Tail/Head in LHT, preserving Direct Connect and explicit LHT conditions.
 
-## 4.0.6.6 — 2026-12-02 (Release — Steam Workshop Alpha / GitHub install 2026-12-03)
+## 4.0.6.6 — 2026-12-02 (Release — WS Alpha / GitHub install 2026-12-03)
 
 - Optimized ALPHA build containing the accepted 4.0.6.1–4.0.6.5 fixes.
 - Source: [`c56c5bd`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c56c5bd194f3801f788fc993c24efe58d499458f) ([`alpha-4.0.6.6`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.6)).
 - [`f271b09`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f271b096a96705af235ee555d029724f6a0a104c) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.sha256).
 
-## 4.0.6.5 — 2026-12-01 (Debug — GitHub install pending)
+## 4.0.6.5 — 2026-12-01 (Debug)
 
 Debug build for Cities: Skylines 1.21.2-f5. The date above is the build date.
 
@@ -61,7 +73,7 @@ Build provenance: original `source_commit` `c33c9d99013ab5ffa0be4283528bbc1138c1
 
 Source tag: [`alpha-4.0.6.0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.0).
 
-## 4.0.5.54 — 2026-11-25 (Debug, GitHub install zip) — track rendering, overlays and lifecycle
+## 4.0.5.54 — 2026-11-25 (Debug, GitHub install) — track rendering, overlays and lifecycle
 
 - [`a1e0225`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a1e0225) — `GenerateRenderData()` / `TrackRenderData.RenderInstance()`: propagate `ObjectColor` and correct LOD batch color assignment.
 - [`8220afb`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8220afb) — `CheckFlagsForRender()` / `RenderDirectionPatch.Apply()`: select segment direction using native Fence inversion flags.
