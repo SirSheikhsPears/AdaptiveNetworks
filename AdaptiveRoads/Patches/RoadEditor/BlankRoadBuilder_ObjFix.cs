@@ -18,7 +18,12 @@ namespace AdaptiveRoads.Patches.RoadEditor {
         static bool Prepare() => TargetMethod() != null;
 
         static MethodBase? TargetMethod() {
-            var type = AccessTools.TypeByName("BlankRoadBuilder.Util.AssetUtil");
+            Type? type = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies()) {
+                if (assembly.GetName().Name != "BlankRoadBuilder") continue;
+                type = assembly.GetType("BlankRoadBuilder.Util.AssetUtil", false);
+                if (type != null) break;
+            }
             if (type == null || type.Assembly.GetName().Name != "BlankRoadBuilder")
                 return null;
 
