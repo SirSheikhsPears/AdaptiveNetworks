@@ -21,6 +21,7 @@ namespace AdaptiveRoads.UI.Tool {
             var laneType = lane_.LaneInfo.m_laneType;
             var vehicleTypes = lane_.LaneInfo.m_vehicleType;
             text = $"▲ [{laneType}] : {vehicleTypes}";
+            tooltip = $"Lane[{lane_.LaneIndex}]";
 
             var padding = spritePadding;
             padding.bottom = -3;
