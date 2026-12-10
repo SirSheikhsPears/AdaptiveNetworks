@@ -28,6 +28,9 @@ namespace AdaptiveRoads.NSInterface {
                     if (prefab?.GetMetaData() == null) return;
                     var customFlags = data as ARCustomFlags ?? new ARCustomFlags(prefab.m_lanes.Length);
 
+                    if (customFlags.Lanes == null) return;
+                    foreach (var lane in NetUtil.IterateLanes(segmentID))
+                        if (lane.LaneIndex < 0 || lane.LaneIndex >= customFlags.Lanes.Length) return;
                     ref var segmentExt = ref segmentID.ToSegmentExt();
                     segmentExt.m_flags = segmentExt.m_flags.SetMaskedFlags(customFlags.Segment, NetSegmentExt.Flags.CustomsMask);
 

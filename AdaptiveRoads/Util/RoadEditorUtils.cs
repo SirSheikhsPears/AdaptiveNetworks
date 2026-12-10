@@ -732,8 +732,10 @@ internal static class RoadEditorUtils {
     }
 
     public static void RefreshAllNetworks() {
-        if (!Helpers.InSimulationThread())
+        if (!Helpers.InSimulationThread()) {
             SimulationManager.instance.m_ThreadingWrapper.QueueSimulationThread(RefreshAllNetworks);
+            return;
+        }
         for(ushort nodeId =1; nodeId < NetManager.MAX_NODE_COUNT; ++nodeId) {
             if (NetUtil.IsNodeValid(nodeId)) {
                 NetManager.instance.UpdateNode(nodeId);

@@ -114,7 +114,7 @@ namespace AdaptiveRoads.UI.RoadEditor.Bitmask {
 
         public void OnDestroy() {
             Log.Called();
-            NetInfoExtionsion.Net.OnCustomFlagRenamed += Refresh;
+            NetInfoExtionsion.Net.OnCustomFlagRenamed -= Refresh;
             ReflectionHelpers.SetAllDeclaredFieldsToNull(this);
         }
 

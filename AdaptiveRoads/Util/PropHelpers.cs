@@ -113,6 +113,8 @@ namespace AdaptiveRoads.Util {
                 prop.m_flagsForbidden.InvertStartEnd();
                 Helpers.Swap(ref prop.m_startFlagsRequired, ref prop.m_endFlagsRequired);
                 Helpers.Swap(ref prop.m_startFlagsForbidden, ref prop.m_endFlagsForbidden);
+                Helpers.Swap(ref prop.m_startFlagsRequired2, ref prop.m_endFlagsRequired2);
+                Helpers.Swap(ref prop.m_startFlagsForbidden2, ref prop.m_endFlagsForbidden2);
             }
             prop.m_flagsRequired.InvertLeftRight();
             prop.m_flagsForbidden.InvertLeftRight();
@@ -152,6 +154,8 @@ namespace AdaptiveRoads.Util {
 
             Helpers.Swap(ref prop.m_startFlagsRequired, ref prop.m_endFlagsRequired);
             Helpers.Swap(ref prop.m_startFlagsForbidden, ref prop.m_endFlagsForbidden);
+            Helpers.Swap(ref prop.m_startFlagsRequired2, ref prop.m_endFlagsRequired2);
+            Helpers.Swap(ref prop.m_startFlagsForbidden2, ref prop.m_endFlagsForbidden2);
 
             var propExt = prop.GetMetaData();
             if (propExt != null) {
