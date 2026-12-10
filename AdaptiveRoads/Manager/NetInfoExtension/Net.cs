@@ -685,7 +685,7 @@ namespace AdaptiveRoads.Manager {
                         bool lodMissing = false;
                         TrackLanes = 0;
                         foreach(var track in Tracks) { 
-                            bool hasLod = track.m_mesh;
+                            bool hasLod = track.m_lodMesh && track.m_lodMaterial;
                             if (hasLod) {
                                 track.m_lodRenderDistance = lodRenderDistance;
                             } else {
