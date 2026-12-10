@@ -31,15 +31,15 @@ namespace AdaptiveRoads.UI.Tool {
         protected override void OnClick(UIMouseEventParameter p) {
             base.OnClick(p);
             if (panel_.isVisible) {
-                panel_.Hide();
                 text = text.Replace("▲", "▼");
+                panel_.Hide();
             } else {
-                panel_.Show();
                 text = text.Replace("▼", "▲");
+                panel_.Show();
             }
         }
 
-        public void Fit2Children() => this.FitChildrenHorizontally();
+        public void Fit2Children() => autoSize = true;
         public void Fit2Parent() {
             autoSize = false;
             this.width = parent.width;
