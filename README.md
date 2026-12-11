@@ -13,6 +13,10 @@ Based on [TheMadisonian's Adaptive Networks](https://github.com/TheMadisonian/Ad
 - Initial Race Day API migration, including `DynamicFlags<NetInfo>` and `Flags2` handling.
 - Basic segment/node flags — initially tested.
 - `TagBase.Check()` / `CheckOrNone()` — fixed custom ConnectGroup matching *(ie. Porthal North Bridge* Bend/Custom *nodes).*
+
+- Custom Flags UI — added scrolling, improved panel layout and positioning, Lane Index tooltips and dropdown fixes (4.0.6.12).
+- Fixed Track LOD detection, Lane Prop Flags2 inversion, network refresh dispatch, NSC lane index validation and editor event cleanup (4.0.6.12).
+- Road Builder — restored road generation by fixing OBJ mesh/LOD face indices and Harmony target lookup (4.0.6.10)
 - `CheckFlagsImpl()` — corrected ordinary Node Tail/Head selection in LHT, preserving Direct Connect and explicit LHT conditions (4.0.6.7).
 - Asset Editor — fixed CRP metadata cloning/resave, flag selectors, Segment XML `Flags2` and package refresh (through 4.0.6.6).
 - *Import from Another Road* — added search for roads and Node/Segment/Track models (through 4.0.6.6).
@@ -22,14 +26,11 @@ Based on [TheMadisonian's Adaptive Networks](https://github.com/TheMadisonian/Ad
 
 - Advanced flags, Direct Connect, Bend and segment orientation.
 - Harmony patches and network rendering.
-- TM:PE parking flags.
 - Network Skins Continued deeper integration.
-- Asset Editor compatibility.
 
 ### Planned
 
 - DirectConnectRoads (Temporary Fix) integration.
-- Road Builder integration.
 - Further compatibility and regression testing.
 
 ## Builds
@@ -42,7 +43,9 @@ Based on [TheMadisonian's Adaptive Networks](https://github.com/TheMadisonian/Ad
 *After the first ANR Stable Workshop release, `master` will track Stable sources, a separate `Alpha` source branch will be introduced, and `test-builds` will remain the Alpha test-build distribution branch.*
 
 ### Available builds
-- **4.0.6.7 (Release)** — current Steam Workshop ANR [Alpha] version — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.7-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.7-INSTALL.sha256)).
+- **4.0.6.12 (Release)** — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.12-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.12-INSTALL.sha256)). Clean ALPHA build from [`d39f79c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d39f79c28a0f3a716866e56c05f1b1ee67caa6e8).
+- **4.0.6.10 (Release)** — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.10-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.10-INSTALL.sha256)).
+- **4.0.6.7 (Release)** — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.7-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.7-INSTALL.sha256)).
 - **4.0.6.6 (Release)** — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.6-INSTALL.sha256))
 - **4.0.6.0 (Release)** — [tagged source](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.0). Contains all fixes from 4.0.5.48–54 in Release build. Published November 25, 2026 on Steam.
 - **4.0.5.54 (Debug, experimental)** — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.zip) ([SHA-256](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.sha256)), published November 25, 2026.
@@ -56,8 +59,9 @@ Based on [TheMadisonian's Adaptive Networks](https://github.com/TheMadisonian/Ad
 
 ## Compatibility
 
+- **Road Builder** is now fully integrated
 - **TM:PE:** required by the current implementation.
-- **Network Skins Continued:** integration available (full regression testing ongoing)
+- **Network Skins Continued:** integration available
 - Do not enable competing Adaptive Networks variants simultaneously.
 
 ## Changes
