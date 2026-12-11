@@ -43,6 +43,7 @@ namespace AdaptiveRoads.UI.Tool {
         public override void Start() {
             started_ = false;
             base.Start();
+            ((UIButton)triggerButton).atlas = atlas;
             items = ValueNames(segmentID_, index_).Items;
             Allocate(segmentID_);
             

@@ -7,6 +7,9 @@ namespace AdaptiveRoads.UI.Tool {
     using AdaptiveRoads.Manager;
 
     public class LanePanelCollapsable : UIPanel, IFittable {
+        private float lastInnerWidth_;
+        private float naturalWidth_;
+
         public override void Awake() {
             base.Awake();
             autoLayout = true;
@@ -44,22 +47,39 @@ namespace AdaptiveRoads.UI.Tool {
             var innerPanel = AddPanel(ret);
             caption.SetTarget(innerPanel);
             innerPanel.name = "lanePanel";
-            innerPanel.eventSizeChanged += InnerPanel_eventSizeChanged;
 
             var laneIDs = lanes?.Select(item => item.LaneID).ToArray();
             foreach(var flag in mask.ExtractPow2Flags()) {
                 LaneFlagToggle.Add(innerPanel, lane.LaneID, laneIDs, flag);
             }
 
+            ret.lastInnerWidth_ = innerPanel.width;
+            innerPanel.eventSizeChanged += ret.InnerPanel_eventSizeChanged;
+            innerPanel.eventVisibilityChanged += (_, __) => ret.RefitWidth();
             return ret;
         }
 
-        private static void InnerPanel_eventSizeChanged(UIComponent innerPanel, Vector2 _) {
+        private void InnerPanel_eventSizeChanged(UIComponent innerPanel, Vector2 _) {
             Log.Called();
-            (innerPanel.parent as IFittable)?.FitRoot();
+            if (lastInnerWidth_ == innerPanel.width) return;
+            lastInnerWidth_ = innerPanel.width;
+            if (innerPanel.isVisible) RefitWidth();
         }
 
-        void IFittable.Fit2Children() => this.FitChildrenHorizontally();
+        void RefitWidth() {
+            if (parent == null) return;
+            float old = naturalWidth_;
+            this.Fit2ChildrenRecursive();
+            if (old != naturalWidth_ && Mathf.Ceil(Mathf.Max(old, naturalWidth_)) >= Mathf.Floor(parent.width))
+                this.FitRoot();
+            else
+                this.Fit2ParentRecursive();
+        }
+
+        void IFittable.Fit2Children() {
+            FitChildrenHorizontally();
+            naturalWidth_ = isVisibleSelf ? width : 0;
+        }
         
         void IFittable.Fit2Parent() {
             autoFitChildrenHorizontally = false;
