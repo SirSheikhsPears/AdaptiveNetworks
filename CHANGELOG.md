@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.6.12 — 2026-12-11 (Release — WS Alpha / GitHub install)
+
+- **Custom Flags UI:** [`2ee1872`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/2ee18720ed75336048de0ff7b096eb00090d11b1) — Add vertical scrolling, limit panel height, improve positioning and reduce redundant layout calculations.
+
+- **Lane tooltips and dropdowns:** [`4b8d2bd`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/4b8d2bd7e36917efcba0bfa888eff287df88a452) — Add Lane Index tooltips and restore the Segment Value Selector dropdown atlas.
+
+- **Network and editor fixes:** [`a1918b3`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a1918b3e1f479e2df97b5ab146802c1ee516a5a5) — Correct editor event unsubscription, simulation-thread network refresh, Lane Prop Flags2 inversion, Track LOD detection and NSC lane index validation.
+
+- **What's New:** [`d39f79c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d39f79c28a0f3a716866e56c05f1b1ee67caa6e8) — Add compatibility, feature and bug-fix entries for the 4.0.5 and 4.0.6 series.
+
+Build source: [`d39f79c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d39f79c28a0f3a716866e56c05f1b1ee67caa6e8). KianCommons: `9edb716`. Configuration: `ALPHA`, `source_state: clean`.
+
+GitHub: [`b4d1c3e`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b4d1c3ea4e6dc8c602002faa12bfa623a809ee0c) — merge sources; [`da6209d`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/da6209deb7e89c45b88c529f6ea5ef8ed5dd51c1) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.12-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.6.12-INSTALL.sha256).
+
 ## 4.0.6.10 — 2026-12-09 (Release -WS Alpha/ GitHub install 2026-12-09)
 
 - **Road Builder — OBJ compatibility:** [`20d8ecc`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/20d8ecceaaf7187399a6bcbd97659d71833a0f12), [`5e66e90`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/5e66e906bb18aae9b036ed90623cb4338b5292a8) — Fix malformed OBJ face indices in generated meshes and LODs; correctly resolve the Road Builder assembly for Harmony Postfix installation.
