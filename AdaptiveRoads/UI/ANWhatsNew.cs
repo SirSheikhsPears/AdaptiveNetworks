@@ -8,6 +8,51 @@ namespace AdaptiveRoads.UI {
         public override SavedString SavedVersion => new SavedString("WhatsNewVersion", ModSettings.FILE_NAME, def: "0.0.0", autoUpdate: true);
         public override WhatsNewEntry[] Messages { get; } = new WhatsNewEntry[] {
             new WhatsNewEntry {
+                version = new Version(4, 0, 6),
+                messages = new string[] {
+                    "Compatibility and fixes",
+
+                    "Compatibility: Restored Segment and Ordinary Bend overlays.",
+                    "Compatibility: Adapted native lane inversion and prop seed handling.",
+                    "Compatibility: Corrected segment direction selection for Fence rendering.",
+
+                    "Feature: Custom Flags panel layout and scrolling.",
+                    "Feature: Road and model search in cross-import.",
+                    "Feature: Race Day event flags in the Asset Editor.",
+                    "Feature: Lane Index tooltips.",
+
+                    "Bug-fix: Road Builder OBJ mesh and LOD imports.",
+                    "Bug-fix: Track rendering, object colors and LOD handling.",
+                    "Bug-fix: LHT Node Tail/Head and Lane Prop Flags2 inversion.",
+                    "Bug-fix: Preserve hidden and unedited flag bits.",
+                    "Bug-fix: CRP metadata cloning, serialization and resaving.",
+                    "Bug-fix: Track model import.",
+                    "Bug-fix: Options UI controls and LHT tooltips.",
+                    "Bug-fix: Network Skins lane index validation.",
+                    "Bug-fix: Editor event cleanup and network refresh dispatch.",
+                }
+            },
+            new WhatsNewEntry {
+                version = new Version(4, 0, 5),
+                messages = new string[] {
+                    "Race Day port and early fixes",
+
+                    "Compatibility: Restored support for the Race Day game update.",
+                    "Compatibility: Updated Harmony patches for corner calculations and rendering.",
+                    "Compatibility: Adapted extended Flags2 checks to native game flags.",
+
+                    "Feature: Protection against conflicting Adaptive Networks mods.",
+                    "Feature: Dependency notifications.",
+
+                    "Bug-fix: Dynamic flags and tag evaluation.",
+                    "Bug-fix: Custom connection group matching.",
+                    "Bug-fix: Junction colors.",
+                    "Bug-fix: Unified UI integration.",
+                    "Bug-fix: Network Skins, HUTR and HCR integration.",
+                    "Bug-fix: TM:PE parking direction handling.",
+                }
+            },
+            new WhatsNewEntry {
                 version = new Version(4, 0, 0),
                 messages = new string[] {
                     "Emergency update for Race Day",
