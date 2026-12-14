@@ -2,7 +2,7 @@
 <Project>
   <!--Generated CoreCompile override. Roslyn source: MIT, .NET Foundation. Review after every toolchain change.-->
   <PropertyGroup>
-    <ANRCoreCompileSHA256>a1c9c8bc54d3443e3a3a918e7384f2a8d4593534e096c5930d0cf96fb628b8f1</ANRCoreCompileSHA256>
+    <ANRCoreCompileSHA256>991e9b1efb56f2c30d16ee0b2ca17cd0a9309abf75d775da64cd547050ce654b</ANRCoreCompileSHA256>
   </PropertyGroup>
   <Target Name="CoreCompile" Inputs="$(MSBuildAllProjects);                   @(Compile);                   @(_CoreCompileResourceInputs);                   $(ApplicationIcon);                   $(KeyOriginatorFile);                   @(ReferencePathWithRefAssemblies);                   @(CompiledLicenseFile);                   @(LinkResource);                   @(EmbeddedDocumentation);                   $(Win32Resource);                   $(Win32Manifest);                   @(CustomAdditionalCompileInputs);                   $(ResolvedCodeAnalysisRuleSet);                   @(AdditionalFiles);                   @(EmbeddedFiles);                   @(Analyzer);                   @(EditorConfigFiles);                   $(SourceLink)" Outputs="@(DocFileItem);                    @(IntermediateAssembly);                    @(IntermediateRefAssembly);                    @(_DebugSymbolsIntermediatePath);                    $(NonExistentFile);                    @(CustomAdditionalCompileOutputs)" Returns="@(CscCommandLineArgs)" DependsOnTargets="$(CoreCompileDependsOn);_BeforeVBCSCoreCompile">
     <ItemGroup>
