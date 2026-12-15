@@ -7,6 +7,10 @@ namespace AdaptiveRoads.NSInterface.UI {
     using AdaptiveRoads.Manager;
 
     public class LanePanelCollapsable : UIPanel {
+        LaneCaptionButton caption_;
+        internal UIPanel Inner { get; private set; }
+        internal float NaturalWidth => Mathf.Max(caption_.NaturalWidth, Inner.isVisibleSelf ? Inner.width : 0f);
+
         public override void Awake() {
             base.Awake();
             autoLayout = true;
@@ -39,10 +43,11 @@ namespace AdaptiveRoads.NSInterface.UI {
             var ret = parent.AddUIComponent<LanePanelCollapsable>();
             Assertion.AssertNotNull(ret, "laneContainer");
 
-            var caption = LaneCaptionButton.Add(ret, laneIndex);
+            ret.caption_ = LaneCaptionButton.Add(ret, laneIndex);
 
             var innerPanel = AddPanel(ret);
-            caption.SetTarget(innerPanel);
+            ret.Inner = innerPanel;
+            ret.caption_.SetTarget(innerPanel);
             innerPanel.name = "lanePanel";
 
             foreach (var flag in mask.ExtractPow2Flags()) {
@@ -59,13 +64,10 @@ namespace AdaptiveRoads.NSInterface.UI {
 
         public void FitParent() {
             autoFitChildrenHorizontally = false;
-            autoSize = false;
+            caption_.autoSize = false;
             var p = parent as UIPanel;
-
-            var caption = GetComponentInChildren<LaneCaptionButton>();
-            caption.autoSize = false;
             width = p.width - p.padding.horizontal - p.autoLayoutPadding.horizontal;
-            caption.width = width;
+            caption_.width = width;
         }
     }
 }

@@ -25,13 +25,6 @@ namespace AdaptiveRoads.NSInterface.UI {
                 LogCalled();
                 name = "AR_NS_MainPanel";
                 atlas = TextureUtil.Ingame;
-
-                autoLayout = true;
-                autoLayoutDirection = LayoutDirection.Vertical;
-                autoFitChildrenHorizontally = true;
-                autoFitChildrenVertically = true;
-                autoLayoutPadding = new RectOffset(0, 0, 0, 5);
-                padding = default;
             } catch(Exception ex) {
                 ex.Log();
             }
@@ -47,9 +40,16 @@ namespace AdaptiveRoads.NSInterface.UI {
                     AssetEditorRoadUtils.TryGetTunnel(Ground) };
                 var names = new[] { "Ground", "Elevated", "Bridge", "Slope", "Tunnel" };
                 var variants = slots.Where(v => v != null).Distinct().ToArray();
+                ElevationList list = null;
                 if (variants.Length > 1) {
-                    var list = AddUIComponent<KianCommons.UI.Helpers.UIDropDownExt>();
+                    list = AddUIComponent<ElevationList>();
                     list.width = 220;
+                    // Route the arrow's bubbling click through ElevationList.OnClick.
+                    list.triggerButton = list;
+                    list.eventDropdownOpen += PositionPopup;
+                    list.eventVisibilityChanged += (sender, visible) => {
+                        if (!visible) ((UIDropDown)sender).ClosePopup(false);
+                    };
                     list.items = variants.Select(v => names[Array.IndexOf(slots, v)]).ToArray();
                     list.selectedIndex = Array.IndexOf(variants, Prefab);
                     list.eventSelectedIndexChanged += (_, i) => {
@@ -57,19 +57,29 @@ namespace AdaptiveRoads.NSInterface.UI {
                             Impl.SelectElevation(variants[i]);
                     };
                 }
+
+                var viewport = AddUIComponent<UIScrollablePanel>();
+                viewport.clipChildren = viewport.builtinKeyNavigation = true;
+                viewport.scrollWheelDirection = UIOrientation.Vertical;
+                viewport.autoReset = false;
+                var content = viewport.AddUIComponent<UIPanel>();
+                content.relativePosition = Vector3.zero;
+                content.autoLayoutDirection = LayoutDirection.Vertical;
+                content.autoLayoutPadding = new RectOffset(0, 0, 0, 5);
                 if (Shared.Segment != default) {
-                    AddSegmentFlags(this);
+                    AddSegmentFlags(content);
                 }
                 for (int i = 0; i < Shared.Lanes.Length; ++i) {
-                    if (Shared.Lanes[i] != 0) AddLaneFlags(this, i, Shared.Lanes[i]);
+                    if (Shared.Lanes[i] != 0) AddLaneFlags(content, i, Shared.Lanes[i]);
                 }
                 if(Shared.SegmentEnd != default) {
-                    AddSegmentEndFlags(this);
+                    AddSegmentEndFlags(content);
                 }
                 if(Shared.Node != default) {
-                    AddNodeFlags(this);
+                    AddNodeFlags(content);
                 }
-                SizeChanged(default, default);
+                content.autoLayout = content.autoFitChildrenVertically = true;
+                SizeView(list, viewport, content);
             } catch(Exception ex) { ex.Log(); }
         }
 
@@ -122,17 +132,98 @@ namespace AdaptiveRoads.NSInterface.UI {
             }
         }
 
-        private void SizeChanged(UIComponent _, Vector2 __) {
-            eventSizeChanged -= SizeChanged;
-            var lpcs = GetComponentsInChildren<LanePanelCollapsable>();
-            if(lpcs.Length > 0) {
-                foreach(var lpc in lpcs) lpc.Shrink();
-                FitChildren();
-                foreach(var lpc in lpcs) lpc.FitParent();
+        void SizeView(UIDropDown list, UIScrollablePanel viewport, UIPanel content) {
+            var shell = (UIPanel)parent;
+            var host = (UIPanel)shell.parent;
+            var corner = host.autoLayoutStart;
+            bool bottom = corner == LayoutStart.BottomLeft || corner == LayoutStart.BottomRight;
+            float screen = GetUIView().GetScreenResolution().y;
+            float y = host.absolutePosition.y;
+            float available = bottom ? y + host.height : screen - y;
+            float limit = Mathf.Floor(Mathf.Min(2f * screen / 3f, available))
+                - shell.padding.vertical - shell.autoLayoutPadding.vertical;
+            // A saved toolbar can have its bottom edge below the screen.
+            float outside = Mathf.Ceil(Mathf.Max(0f, available - screen));
+            float top = bottom ? 0f : outside;
+            if (list != null) list.relativePosition = new Vector3(0, top);
+            if (content.childCount == 0) {
+                if (list != null) size = new Vector2(list.width, outside + list.height);
+                return;
             }
-            autoFitChildrenHorizontally = true;
-            autoFitChildrenVertically = true;
-            eventSizeChanged += SizeChanged;
+            float header = list == null ? 0f : list.height + 5f;
+            float body = Mathf.Max(0f, Mathf.Min(Mathf.Ceil(content.height), limit - outside - header));
+            height = outside + header + body;
+            viewport.relativePosition = new Vector3(0, top + header);
+            viewport.height = body;
+            var bar = KianCommons.UI.MessageBox.MessageBoxBase.AddScrollbar(this, viewport);
+
+            float Natural(UIComponent item) =>
+                item is LanePanelCollapsable lane ? lane.NaturalWidth : item.width;
+
+            void FitWidth() {
+                float w = list == null ? 0f : list.width;
+                foreach (var item in content.components) w = Mathf.Max(w, Natural(item));
+                w = Mathf.Ceil(w);
+                if (w == content.width) return;
+                content.width = viewport.width = w;
+                width = w + bar.width;
+                foreach (var item in content.components)
+                    if (item is LanePanelCollapsable lane) lane.FitParent();
+            }
+
+            foreach (var item in content.components) {
+                var source = (item as LanePanelCollapsable)?.Inner ?? item;
+                float last = Natural(item);
+                void Changed() {
+                    float old = last;
+                    last = Natural(item);
+                    if (old != last && (last > content.width || Mathf.Ceil(old) >= content.width))
+                        FitWidth();
+                }
+                source.eventSizeChanged += (_, __) => Changed();
+                if (source != item) source.eventVisibilityChanged += (_, __) => Changed();
+            }
+            FitWidth();
+        }
+
+        // OpenPopup adds a child to the NSC root before eventDropdownOpen.
+        private sealed class ElevationList : KianCommons.UI.Helpers.UIDropDownExt {
+            static void SkipLayout(UIComponent root, UIComponent child) {
+                if (child is UIListBox) {
+                    root.eventComponentAdded -= SkipLayout;
+                    child.Hide();
+                }
+            }
+
+            protected override void OnClick(UIMouseEventParameter p) {
+                var root = GetRootContainer();
+                root.eventComponentAdded += SkipLayout;
+                try { base.OnClick(p); }
+                finally { root.eventComponentAdded -= SkipLayout; }
+            }
+
+            protected override void OnKeyDown(UIKeyEventParameter p) {
+                if (p.keycode != KeyCode.Space) {
+                    base.OnKeyDown(p);
+                    return;
+                }
+                var root = GetRootContainer();
+                root.eventComponentAdded += SkipLayout;
+                try { base.OnKeyDown(p); }
+                finally { root.eventComponentAdded -= SkipLayout; }
+            }
+        }
+
+        static void PositionPopup(UIDropDown list, UIListBox popup, ref bool handled) {
+            var view = list.GetUIView();
+            popup.parent.RemoveUIComponent(popup);
+            view.AttachUIComponent(popup.gameObject);
+            var position = list.absolutePosition;
+            position.y += position.y + list.height + popup.height <= view.GetScreenResolution().y
+                ? list.height : -popup.height;
+            popup.absolutePosition = position;
+            popup.Show();
+            popup.Focus();
         }
 
         public static UIPanel AddPanel(UIPanel parent, int layoutPadding) {
