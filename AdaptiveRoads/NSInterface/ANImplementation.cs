@@ -1,6 +1,9 @@
 namespace AdaptiveRoads.NSInterface {
     using System;
     using System.Collections.Generic;
+    using System.Reflection;
+    using System.Threading;
+    using ColossalFramework.Threading;
     using ColossalFramework.UI;
     using NetworkSkins.Helpers;
     using KianCommons;
@@ -11,6 +14,10 @@ namespace AdaptiveRoads.NSInterface {
     using TextureUtil = KianCommons.UI.TextureUtil;
     using AdaptiveRoads.NSInterface.UI;
     using AdaptiveRoads.Data.NetworkExtensions;
+    using System.Linq;
+    using NetworkSkins.GUI;
+    using NetworkSkins.Skins;
+    using NetworkSkins.Skins.Modifiers;
 
 
     public class ANImplementation : NSIntegrationBase<ANImplementation> {
@@ -84,37 +91,151 @@ namespace AdaptiveRoads.NSInterface {
         }
         public override string Tooltip => "Adaptive Networks";
 
+        [HarmonyLib.HarmonyPatch, AdaptiveRoads.Patches.InGamePatch]
+        private static class NetworkAnarchyMode {
+            static FieldInfo? instanceField_;
+            static PropertyInfo? active_, mode_;
+
+            static bool Prepare(MethodBase? original) {
+                if (original != null) return mode_ != null;
+                mode_ = null;
+                var type = Type.GetType("NetworkAnarchy.NetworkAnarchy, NetworkAnarchy");
+                var mode = type?.GetProperty("mode");
+                if (type == null || mode == null) return false;
+                var setter = mode.GetSetMethod();
+                instanceField_ = type.GetField("instance", BindingFlags.Public | BindingFlags.Static);
+                active_ = type.GetProperty("IsActive");
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                bool valid = setter != null && !setter.IsStatic && setter.DeclaringType == type &&
+                    mode.GetGetMethod() != null && mode.GetIndexParameters().Length == 0 &&
+                    mode.PropertyType.IsEnum && Enum.GetUnderlyingType(mode.PropertyType) == typeof(int) &&
+                    instanceField_?.FieldType == type && active_?.PropertyType == typeof(bool) &&
+                    type.GetField("m_mode", fields)?.FieldType == mode.PropertyType &&
+                    type.GetField("_activated", fields)?.FieldType == typeof(bool);
+                if (valid) mode_ = mode;
+                return valid && NSHelpers.GetSupportedNS()?.isEnabled == true;
+            }
+
+            static MethodBase TargetMethod() => mode_!.GetSetMethod();
+
+            static void Prefix(int ___m_mode, bool ____activated, out int? __state) =>
+                __state = ____activated && ANImplementation.Instance != null && NSHelpers.HasAPI()
+                    ? ___m_mode : (int?)null;
+
+            static void Postfix(object __instance, int ___m_mode, int? __state) {
+                if (!__state.HasValue || __state.Value == ___m_mode) return;
+                try { ANImplementation.Instance?.QueueMode(__instance); }
+                catch (Exception ex) { ex.Log(); }
+            }
+
+            internal static NetInfo? ForcedElevation(NetInfo ground, object? sender = null) {
+                if (mode_ == null) return null;
+                var na = instanceField_?.GetValue(null) as UnityEngine.Object;
+                if (na == null || (sender != null && !ReferenceEquals(na, sender)) ||
+                    !(active_?.GetValue(na, null) is true)) return null;
+                var mode = mode_.GetValue(na, null) as Enum;
+                return mode?.ToString() switch {
+                    "Ground" => ground,
+                    "Elevated" => AssetEditorRoadUtils.TryGetElevated(ground),
+                    "Bridge" => AssetEditorRoadUtils.TryGetBridge(ground),
+                    "Tunnel" => AssetEditorRoadUtils.TryGetTunnel(ground),
+                    _ => null
+                };
+            }
+        }
+
+        private int modeRequest_;
+
+        private void QueueMode(object sender) {
+            var main = Dispatcher.mainSafe;
+            var panel = subContainer_;
+            if (main == null || ReferenceEquals(panel, null)) return;
+            int request = Interlocked.Increment(ref modeRequest_);
+
+            bool Current() => request == Thread.VolatileRead(ref modeRequest_) && ReferenceEquals(this, Instance) &&
+                LifeCycle.ConflictGuard.CanRun && LifeCycle.LifeCycle.LevelReady && NSHelpers.HasAPI() &&
+                panel != null && panel == subContainer_ && panel.isVisible && panel.Ground != null &&
+                ReferenceEquals(panel.Model, ARCustomFlags) && panel.Ground == BasePrefab;
+
+            void Schedule() {
+                try {
+                    if (Current()) panel.StartCoroutine(SelectAfterPicker());
+                } catch (Exception ex) { ex.Log(); }
+            }
+
+            System.Collections.IEnumerator SelectAfterPicker() {
+                yield return null;
+                try {
+                    if (!Current()) yield break;
+                    var target = NetworkAnarchyMode.ForcedElevation(panel.Ground, sender);
+                    if (target != null) SelectElevation(target);
+                } catch (Exception ex) { ex.Log(); }
+            }
+
+            if (Dispatcher.currentSafe == main) Schedule();
+            else main.Dispatch(Schedule);
+        }
+
         UIPanel container_;
-        UIPanel subContainer_;
+        AR_NS_FlagsPanel subContainer_;
+        private NetInfo? initializedFamily_;
         public override void BuildPanel(UIPanel panel) {
-            if (!LifeCycle.ConflictGuard.CanRun) return;
+            if (!LifeCycle.ConflictGuard.CanRun || panel == null || EditPrefab == null) return;
             try {
                 Log.Called();
-                if(!Enabled) return;
-                Assertion.Assert(panel, "panel");
-                Assertion.NotNull(panel, "container");
+                var ground = BasePrefab;
+                if (!ReferenceEquals(panel, container_) && ground != null && initializedFamily_ != ground &&
+                    LifeCycle.LifeCycle.LevelReady) {
+                    initializedFamily_ = ground;
+                    try {
+                        var target = NetworkAnarchyMode.ForcedElevation(ground);
+                        if (target != null) EditPrefab = target;
+                    } catch (Exception ex) { ex.Log(); }
+                }
                 container_ = panel;
-                subContainer_ = container_.AddUIComponent<AR_NS_FlagsPanel>();
+                var mask = EditPrefab.GatherARCustomFlags();
+                ARCustomFlags = ReadSelection(EditPrefab, mask) ?? new ARCustomFlags(EditPrefab.m_lanes.Length);
+                subContainer_ = panel.AddUIComponent<AR_NS_FlagsPanel>();
+                subContainer_.Ground = ground;
+                subContainer_.Shared = mask;
+                subContainer_.Model = ARCustomFlags;
                 Log.Succeeded();
-            } catch(Exception ex) { ex.Log(); }
+            } catch (Exception ex) { ex.Log(); }
         }
 
         public override void RefreshUI() {
-            if (!LifeCycle.ConflictGuard.CanRun) return;
+            if (!LifeCycle.ConflictGuard.CanRun || container_ == null || EditPrefab == null) return;
             try {
                 Log.Called();
-                if(!Enabled) return;
-                GameObject.Destroy(subContainer_?.gameObject);
+                if (subContainer_ != null && subContainer_.Ground == BasePrefab &&
+                    ReferenceEquals(subContainer_.Model, ARCustomFlags)) return;
+                if (subContainer_ != null) GameObject.Destroy(subContainer_.gameObject);
                 BuildPanel(container_);
-            } catch(Exception ex) { ex.Log(); }
+            } catch (Exception ex) { ex.Log(); }
         }
         #endregion
 
         #region controller
-        internal NetInfo BasePrefab => NetUtil.netTool.m_prefab;
-
+        internal NetInfo BasePrefab {
+            get {
+                var host = NetworkSkinPanelController.Instance;
+                return host != null && host.CustomPanelControllers.TryGetValue(ID, out var panel)
+                    ? panel.Prefab : null;
+            }
+        }
+        internal NetInfo EditPrefab { get; private set; }
         internal ARCustomFlags ARCustomFlags;
-        internal CustomFlags SharedCustomFlags => BasePrefab?.GatherSharedCustomFlags() ?? default;
+        private ARCustomFlags import_;
+
+        internal void SelectElevation(NetInfo info) {
+            if (!LifeCycle.ConflictGuard.CanRun || info == null || info == EditPrefab) return;
+            var family = BasePrefab;
+            if (!family.AllElevations().Contains(info)) return;
+            initializedFamily_ = family;
+            ARCustomFlags = null;
+            EditPrefab = info;
+            RefreshUI();
+        }
 
         private static string GetFlagKey(Enum flag) =>
             $"MOD_AR_{flag.GetType().DeclaringType.Name}_{flag}";
@@ -126,86 +247,108 @@ namespace AdaptiveRoads.NSInterface {
             $"MOD_AR_lanes[{laneIndex}]_{flag}";
         
 
-        public bool IsDefault => (ARCustomFlags != null && ARCustomFlags.IsDefault()).LogRet();
+        public bool IsDefault => EditPrefab != null &&
+            (ARCustomFlags?.IsDefault() ?? (ReadSelection(EditPrefab) == null));
 
-        public override bool Enabled => LifeCycle.ConflictGuard.CanRun && (!SharedCustomFlags.IsDefault()).LogRet();
+        public override bool Enabled => LifeCycle.ConflictGuard.CanRun &&
+            BasePrefab.AllElevations().Any(info => info.QualifiedFlags().Any());
 
         public override void LoadWithData(ICloneable data) {
             if (!LifeCycle.ConflictGuard.CanRun) return;
+            Interlocked.Increment(ref modeRequest_);
+            import_ = null;
             try {
-                Log.Called();
-                if(data is ARCustomFlags customData) {
-                    ARCustomFlags = customData;
-                } else {
-                    ARCustomFlags = new ARCustomFlags(BasePrefab.m_lanes.Length);
-                }
-            } catch(Exception ex) { ex.Log(); }
-            Log.Succeeded();
+                var family = BasePrefab;
+                if (family == null || !family.AllElevations().Contains(EditPrefab))
+                    LoadActiveSelection();
+                if (family == null || !(data is ARCustomFlags source) || source.Lanes == null) return;
+                var field = ReflectionHelpers.GetField<NetworkSkins.Tool.PipetteTool>(
+                    "HoveredSegmentId", throwOnError: false);
+                if (!(field?.GetValue(null) is ushort id) || !NetUtil.IsSegmentValid(id)) return;
+                var skins = NetworkSkinManager.SegmentSkins;
+                if (skins == null || id >= skins.Length) return;
+                var skin = skins[id];
+                var info = id.ToSegment().Info;
+                if (skin == null || info == null || skin.Prefab != info ||
+                    !family.AllElevations().Contains(info)) return;
+                var mod = skin.Modifiers.OfType<CustomDataCollectionModifier>().FirstOrDefault();
+                if (!ReferenceEquals(mod?.Data?[ID], data)) return;
+                import_ = source.Clone();
+                initializedFamily_ = family;
+                if (EditPrefab != info) ARCustomFlags = null;
+                EditPrefab = info;
+            } catch (Exception ex) { ex.Log(); }
         }
 
         public override void LoadActiveSelection() {
             if (!LifeCycle.ConflictGuard.CanRun) return;
-            try {
-                Log.Called();
-                ARCustomFlags = new ARCustomFlags(BasePrefab.m_lanes.Length);
-                ARCustomFlags shared = BasePrefab?.GatherSharedARCustomFlags();
-                foreach (var elevation in BasePrefab.AllElevations()) {
-                    var elevationFlags = elevation.GatherARCustomFlags();
-                    foreach (var pair in elevationFlags.IterateAll()) {
-                        Enum flag = pair.Key;
-                        int laneIndex = pair.Value;
-                        string key = GetFlagKey(flag, laneIndex);
-                        bool? value = ActiveSelectionData.Instance.GetBoolValue(elevation, key);
-                        if (value.HasValue && value == true && shared.HasFlag(flag, laneIndex)) {
-                            ARCustomFlags.AddFlag(flag, laneIndex);
-                        }
-                    }
-                }
-            } catch(Exception ex) { ex.Log(); }
-            Log.Succeeded();
+            import_ = null;
+            initializedFamily_ = null;
+            EditPrefab = BasePrefab;
+            ARCustomFlags = null;
+        }
+
+        private static ARCustomFlags ReadSelection(NetInfo info, ARCustomFlags mask = null) {
+            ARCustomFlags result = null;
+            foreach (var pair in mask?.IterateAll() ?? info.QualifiedFlags()) {
+                string key = GetFlagKey(pair.Key, pair.Value);
+                if (ActiveSelectionData.Instance.GetBoolValue(info, key) != true) continue;
+                if (result == null) result = new ARCustomFlags(info.m_lanes.Length);
+                result.AddFlag(pair.Key, pair.Value);
+            }
+            return result;
         }
 
         public override void SaveActiveSelection() {
-            if (!LifeCycle.ConflictGuard.CanRun) return;
+            var source = import_;
+            import_ = null;
+            if (!LifeCycle.ConflictGuard.CanRun || source == null) return;
             try {
-                Log.Called();
-                foreach (var elevation in BasePrefab.AllElevations()) {
-                    var elevationFlags = elevation.GatherARCustomFlags();
-                    foreach(var pair in elevationFlags.IterateAll()) {
-                        Enum flag = pair.Key;
-                        int laneIndex = pair.Value;
-                        string key = GetFlagKey(flag, laneIndex);
-                        if (ARCustomFlags.HasFlag(flag, laneIndex)) {
-                            Log.Debug($"ActiveSelectionData.Instance.SetBoolValue({elevation}, {key}, {true})");
-                            ActiveSelectionData.Instance.SetBoolValue(elevation, key, true);
-                        } else {
-                            ActiveSelectionData.Instance.ClearValue(elevation, key);
-                        }
-                    }
+                foreach (var pair in EditPrefab.QualifiedFlags()) {
+                    int i = pair.Value;
+                    if (i >= source.Lanes.Length) continue;
+                    if (WriteSelection(pair.Key, i, source.HasFlag(pair.Key, i)))
+                        ARCustomFlags = null;
                 }
-            } catch(Exception ex) { ex.Log(); }
-            Log.Succeeded();
+            } catch (Exception ex) { ex.Log(); }
+        }
+
+        private bool WriteSelection(Enum flag, int i, bool on) {
+            var store = ActiveSelectionData.Instance;
+            string key = GetFlagKey(flag, i);
+            if ((store.GetBoolValue(EditPrefab, key) == true) == on) return false;
+            if (on) store.SetBoolValue(EditPrefab, key, true);
+            else store.ClearValue(EditPrefab, key);
+            return true;
         }
 
         public override void Reset() {
             if (!LifeCycle.ConflictGuard.CanRun) return;
             try {
-                Log.Called();
-                ARCustomFlags = new ARCustomFlags(BasePrefab.m_lanes.Length);
-            } catch(Exception ex) { ex.Log(); }
-            Log.Succeeded();
+                import_ = null;
+                ARCustomFlags = null;
+                foreach (var info in BasePrefab.AllElevations().Distinct()) {
+                    foreach (var pair in info.QualifiedFlags())
+                        ActiveSelectionData.Instance.ClearValue(info, GetFlagKey(pair.Key, pair.Value));
+                }
+            } catch (Exception ex) { ex.Log(); }
         }
 
         public void Change() { if (LifeCycle.ConflictGuard.CanRun) this.OnControllerChanged(); }
 
+        internal void Change(Enum flag, bool value, int i = -1) {
+            if (!LifeCycle.ConflictGuard.CanRun) return;
+            if (WriteSelection(flag, i, value)) Change();
+        }
+
         public override Dictionary<NetInfo, ICloneable> BuildCustomData() {
             if (!LifeCycle.ConflictGuard.CanRun) return null;
             try {
-                Log.Called("CustomSegmentFlags are " + ARCustomFlags.Segment);
+                Log.Called();
                 var ret = new Dictionary<NetInfo, ICloneable>();
-                foreach (var elevationInfo in BasePrefab.AllElevations()) {
-                    var elevationFlag = ARCustomFlags & elevationInfo.GatherARCustomFlags();
-                    if (!elevationFlag.IsDefault()) {
+                foreach (var elevationInfo in BasePrefab.AllElevations().Distinct()) {
+                    var elevationFlag = ReadSelection(elevationInfo);
+                    if (elevationFlag != null) {
                         ret[elevationInfo] = elevationFlag;
                     }
                 }

@@ -15,7 +15,7 @@ namespace AdaptiveRoads.NSInterface.UI {
         UIPanel panel_;
 
         int laneIndex_;
-        static NetInfo Prefab => ANImplementation.Instance.BasePrefab;
+        static NetInfo Prefab => ANImplementation.Instance.EditPrefab;
         NetInfo.Lane LaneInfo => Prefab.m_lanes[laneIndex_];
 
         public static LaneCaptionButton Add(UIPanel parent,  int laneIndex) {

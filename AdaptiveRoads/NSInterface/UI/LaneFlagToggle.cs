@@ -9,13 +9,14 @@ namespace AdaptiveRoads.NSInterface.UI {
     public class LaneFlagToggle : UICheckBoxExt {
         int laneIndex_;
         NetLaneExt.Flags flag_;
-        static NetInfo Prefab => ANImplementation.Instance.BasePrefab;
-        ARCustomFlags ARCustomFlags => ANImplementation.Instance.ARCustomFlags;
+        static NetInfo Prefab => ANImplementation.Instance.EditPrefab;
+        ARCustomFlags ARCustomFlags;
 
         public static LaneFlagToggle Add(UIPanel parent, int laneIndex, NetLaneExt.Flags flag) {
             var toggle = parent.AddUIComponent<LaneFlagToggle>();
             toggle.flag_ = flag;
             toggle.laneIndex_ = laneIndex;
+            toggle.ARCustomFlags = ANImplementation.Instance.ARCustomFlags;
             return toggle;
         }
 
@@ -26,7 +27,8 @@ namespace AdaptiveRoads.NSInterface.UI {
 
         public override void Start() {
             base.Start();
-            string name = Prefab.GetSharedName(flag_, laneIndex_);
+            if (!ReferenceEquals(ARCustomFlags, ANImplementation.Instance.ARCustomFlags)) return;
+            string name = Prefab.GetCustomFlagName(flag_, laneIndex_);
             this.Label = name ?? flag_.ToString();
             this.tooltip = flag_.ToString();
             Refresh();
@@ -37,9 +39,11 @@ namespace AdaptiveRoads.NSInterface.UI {
                 base.OnCheckChanged(component, value);
                 Log.Called($"Flag={flag_}", "value=" + value);
                 base.OnCheckChanged(component, value);
+                if (!ReferenceEquals(ARCustomFlags, ANImplementation.Instance.ARCustomFlags) ||
+                    ARCustomFlags.HasFlag(flag_, laneIndex_) == value) return;
                 ARCustomFlags.Lanes[laneIndex_] = ARCustomFlags.Lanes[laneIndex_].SetFlags(flag_, value);
                 Log.Info($"ARCustomFlags.Lanes[{laneIndex_}] became " + ARCustomFlags.Lanes[laneIndex_]);
-                ANImplementation.Instance.Change();
+                ANImplementation.Instance.Change(flag_, value, laneIndex_);
             } catch(Exception ex) { ex.Log(); }
         }
     }

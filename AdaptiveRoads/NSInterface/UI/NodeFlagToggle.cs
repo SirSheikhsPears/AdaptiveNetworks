@@ -9,17 +9,19 @@ namespace AdaptiveRoads.NSInterface.UI {
     public class NodeFlagToggle : UICheckBoxExt {
         NetNodeExt.Flags flag_;
         ANImplementation Impl => ANImplementation.Instance;
-        ARCustomFlags ARCustomFlags => Impl.ARCustomFlags;
+        ARCustomFlags ARCustomFlags;
 
         public static NodeFlagToggle Add(UIPanel parent, NetNodeExt.Flags flag) {
             var toggle = parent.AddUIComponent<NodeFlagToggle>();
             toggle.flag_ = flag;
+            toggle.ARCustomFlags = ANImplementation.Instance.ARCustomFlags;
             return toggle;
         }
 
         public override void Start() {
             base.Start();
-            string name = Impl.BasePrefab.GetSharedName(flag_);
+            if (!ReferenceEquals(ARCustomFlags, Impl.ARCustomFlags)) return;
+            string name = Impl.EditPrefab.GetCustomFlagName(flag_);
             this.Label = name ?? flag_.ToString();
             this.tooltip = flag_.ToString();
             Refresh();
@@ -29,9 +31,11 @@ namespace AdaptiveRoads.NSInterface.UI {
             try {
                 Log.Called($"Flag={flag_}", "value=" + value);
                 base.OnCheckChanged(component, value);
+                if (!ReferenceEquals(ARCustomFlags, Impl.ARCustomFlags) ||
+                    ARCustomFlags.HasFlag(flag_) == value) return;
                 ARCustomFlags.Node = ARCustomFlags.Node.SetFlags(flag_, value);
                 Log.Info("ARCustomFlags.Node became " + ARCustomFlags.Node);
-                Impl.Change();
+                Impl.Change(flag_, value);
             } catch(Exception ex) { ex.Log(); }
         }
 
