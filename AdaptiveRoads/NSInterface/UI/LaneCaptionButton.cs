@@ -13,6 +13,7 @@ namespace AdaptiveRoads.NSInterface.UI {
 
     public class LaneCaptionButton : UIButtonExt {
         UIPanel panel_;
+        internal float NaturalWidth { get; private set; }
 
         int laneIndex_;
         static NetInfo Prefab => ANImplementation.Instance.EditPrefab;
@@ -37,17 +38,18 @@ namespace AdaptiveRoads.NSInterface.UI {
             padding.bottom = -3;
             spritePadding = padding;
             autoSize = true;
+            NaturalWidth = width;
         }
 
         protected override void OnClick(UIMouseEventParameter p) {
             base.OnClick(p);
-            if (panel_.isVisible) {
-                panel_.Hide();
-                text = text.Replace("▲", "▼");
-            } else {
-                panel_.Show();
-                text = text.Replace("▼", "▲");
-            }
+            bool open = panel_.isVisibleSelf;
+            text = open ? text.Replace("▲", "▼") : text.Replace("▼", "▲");
+            autoSize = true;
+            NaturalWidth = width;
+            autoSize = false;
+            width = parent.width;
+            panel_.isVisible = !open;
         }
     }
 
