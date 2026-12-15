@@ -14,8 +14,10 @@ namespace AdaptiveRoads.NSInterface.UI {
     public class AR_NS_FlagsPanel : UIPanel {
         internal int HoveredLaneIndex { get; private set; } = -1;
         static ANImplementation Impl => ANImplementation.Instance;
-        static NetInfo Prefab => Impl.BasePrefab;
-        static ARCustomFlags Shared;
+        static NetInfo Prefab => Impl.EditPrefab;
+        internal NetInfo Ground;
+        internal ARCustomFlags Shared;
+        internal ARCustomFlags Model;
 
         public override void Awake() {
             try {
@@ -39,15 +41,27 @@ namespace AdaptiveRoads.NSInterface.UI {
             try {
                 base.Start();
                 LogCalled();
-                Shared = Prefab?.GatherSharedARCustomFlags() ?? default;
-                Log.Info("All:" + (Prefab?.GatherAllFlags()).ToSTR());
-                Log.Info("Shared:" + Shared.ToString());
-                Log.Info("Shared names:" + Shared.ToString(Prefab));
-                string m = "";
-                    
-
+                if (Prefab == null || Model == null || !ReferenceEquals(Model, Impl.ARCustomFlags)) return;
+                var slots = new[] { Ground, AssetEditorRoadUtils.TryGetElevated(Ground),
+                    AssetEditorRoadUtils.TryGetBridge(Ground), AssetEditorRoadUtils.TryGetSlope(Ground),
+                    AssetEditorRoadUtils.TryGetTunnel(Ground) };
+                var names = new[] { "Ground", "Elevated", "Bridge", "Slope", "Tunnel" };
+                var variants = slots.Where(v => v != null).Distinct().ToArray();
+                if (variants.Length > 1) {
+                    var list = AddUIComponent<KianCommons.UI.Helpers.UIDropDownExt>();
+                    list.width = 220;
+                    list.items = variants.Select(v => names[Array.IndexOf(slots, v)]).ToArray();
+                    list.selectedIndex = Array.IndexOf(variants, Prefab);
+                    list.eventSelectedIndexChanged += (_, i) => {
+                        if (ReferenceEquals(Model, Impl.ARCustomFlags) && i >= 0 && i < variants.Length)
+                            Impl.SelectElevation(variants[i]);
+                    };
+                }
                 if (Shared.Segment != default) {
                     AddSegmentFlags(this);
+                }
+                for (int i = 0; i < Shared.Lanes.Length; ++i) {
+                    if (Shared.Lanes[i] != 0) AddLaneFlags(this, i, Shared.Lanes[i]);
                 }
                 if(Shared.SegmentEnd != default) {
                     AddSegmentEndFlags(this);
@@ -69,19 +83,12 @@ namespace AdaptiveRoads.NSInterface.UI {
                 SegmentFlagToggle.Add(subPanel, flag);
             }
 
-            for(int laneIndex = 0; laneIndex< Shared.Lanes.Length; ++laneIndex) {
-                var laneMask = Shared.Lanes[laneIndex];
-                //Log.Info($"lane:{lane} laneMask:" + laneMask);
-                if (laneMask != 0)
-                    AddLaneFlags(container, laneIndex, laneMask);
-            }
         }
 
         public void AddLaneFlags(UIPanel container, int laneIndex, NetLaneExt.Flags mask) {
             try {
                 LogCalled(container, laneIndex, mask);
 
-                var lanes = LaneHelpers.GetSimilarLanes(laneIndex, Prefab).ToArray();
                 var laneContainer = LanePanelCollapsable.Add(container, laneIndex, mask);
 
                 laneContainer.eventMouseEnter += (_, __) => HoveredLaneIndex = laneIndex;

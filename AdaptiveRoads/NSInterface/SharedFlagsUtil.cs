@@ -14,76 +14,29 @@ namespace AdaptiveRoads.NSInterface {
                 .Select(info => info?.GetMetaData()?.UsedCustomFlags ?? CustomFlags.None)
                 .Or();
 
-        public static CustomFlags GatherSharedCustomFlags(this NetInfo baseInfo) {
-            CustomFlags shared = default;
-            foreach (Enum flag in baseInfo.GatherAllFlags()) {
-                if (flag is NetLaneExt.Flags laneFlag) {
-                    for (int laneIndex = 0; laneIndex < baseInfo.m_lanes.Length; ++laneIndex) {
-                        string name = baseInfo.GetSharedName(laneFlag, laneIndex);
-                        if (name != null) {
-                            shared |= laneFlag;
-                            break;
-                        }
-                    }
-                } else {
-                    string name = baseInfo.GetSharedName(flag);
-                    if (name != null) {
-                        shared |= flag;
-                    }
+        internal static IEnumerable<KeyValuePair<Enum, int>> QualifiedFlags(this NetInfo info) {
+            var meta = info?.GetMetaData();
+            if (meta == null) yield break;
+            foreach (Enum flag in meta.UsedCustomFlags) {
+                if (!(flag is NetLaneExt.Flags) && info.GetCustomFlagName(flag) != null)
+                    yield return new KeyValuePair<Enum, int>(flag, -1);
+            }
+            if (meta.UsedCustomFlags.Lane == 0 || meta.CustomLaneFlagNames == null) yield break;
+            for (int i = 0; i < info.m_lanes.Length; ++i) {
+                var names = meta.CustomLaneFlagNames.GetOrDefault(i);
+                if (names == null || names.Count == 0) continue;
+                var used = meta.GetUsedCustomFlagsLane(i) & meta.UsedCustomFlags.Lane;
+                foreach (NetLaneExt.Flags bit in used.ExtractPow2Flags()) {
+                    if (info.GetCustomFlagName(bit, i) != null)
+                        yield return new KeyValuePair<Enum, int>(bit, i);
                 }
             }
-
-            return shared;
-        }
-
-        public static ARCustomFlags GatherSharedARCustomFlags(this NetInfo baseInfo) {
-            CustomFlags all = baseInfo.AllElevations()
-                .Select(info => info?.GetMetaData()?.UsedCustomFlags ?? CustomFlags.None)
-                .Or();
-
-            ARCustomFlags shared = new ARCustomFlags(baseInfo.m_lanes.Length);
-            foreach (Enum flag in all) {
-                if (flag is NetLaneExt.Flags laneFlag) {
-                    for (int laneIndex = 0; laneIndex < baseInfo.m_lanes.Length; ++laneIndex) {
-                            string name = baseInfo.GetSharedName(laneFlag, laneIndex);
-                        if (name != null) {
-                            shared.Lanes[laneIndex] |= laneFlag;
-                            break;
-                        }
-                    }
-                } else {
-                    string name = baseInfo.GetSharedName(flag);
-                    if (name != null) {
-                        shared.AddFlag(flag);
-                    }
-                }
-            }
-
-            return shared;
         }
 
         public static ARCustomFlags GatherARCustomFlags(this NetInfo? info) {
-            CustomFlags all = info?.GetMetaData()?.UsedCustomFlags ?? CustomFlags.None;
-
-            ARCustomFlags ret = new ARCustomFlags(info?.m_lanes.Length ?? 0);
-            foreach (Enum flag in all) {
-                if (flag is NetLaneExt.Flags laneFlag) {
-                    for (int laneIndex = 0; laneIndex < (info?.m_lanes.Length ?? 0); ++laneIndex) {
-                        var name = info?.GetMetaData()?.CustomLaneFlagNames[laneIndex]?.GetorDefault(laneFlag);
-                        if (name != null) {
-                            ret.Lanes[laneIndex] |= laneFlag;
-                            break;
-                        }
-                    }
-                } else {
-                    var name = CustomFlagAttribute.GetName(flag, info);
-                    if (name != null) {
-                        ret.AddFlag(flag);
-                    }
-                }
-            }
-
-            return ret;
+            var mask = new ARCustomFlags(info?.m_lanes.Length ?? 0);
+            foreach (var pair in info.QualifiedFlags()) mask.AddFlag(pair.Key, pair.Value);
+            return mask;
         }
 
         public static string GetSharedName(this NetInfo baseInfo, Enum flag) {
