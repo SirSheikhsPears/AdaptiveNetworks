@@ -21,6 +21,9 @@ namespace AdaptiveRoads.NSInterface.UI {
         public override void Start() {
             base.Start();
             if (!ReferenceEquals(ARCustomFlags, Impl.ARCustomFlags)) return;
+            var mark = (UISprite)checkedBoxObject;
+            ((UISprite)mark.parent).spriteName = "check-unchecked";
+            mark.spriteName = "check-checked";
             string name = Impl.EditPrefab.GetCustomFlagName(flag_);
             this.Label = name ?? flag_.ToString();
             this.tooltip = flag_.ToString();

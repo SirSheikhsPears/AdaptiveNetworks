@@ -2,6 +2,8 @@ namespace AdaptiveRoads.NSInterface {
     using System;
     using System.Collections.Generic;
     using System.Reflection;
+    using System.Globalization;
+    using AdaptiveRoads.Data;
     using System.Threading;
     using ColossalFramework.Threading;
     using ColossalFramework.UI;
@@ -39,6 +41,10 @@ namespace AdaptiveRoads.NSInterface {
                     foreach (var lane in NetUtil.IterateLanes(segmentID))
                         if (lane.LaneIndex < 0 || lane.LaneIndex >= customFlags.Lanes.Length) return;
                     ref var segmentExt = ref segmentID.ToSegmentExt();
+                    if (customFlags.SegmentUserValues is string encoded &&
+                        ValueNames(prefab) is UserValueNames[] names &&
+                        DecodeValues(names, encoded) is int[] values)
+                        segmentExt.UserData.UserValues = values;
                     segmentExt.m_flags = segmentExt.m_flags.SetMaskedFlags(customFlags.Segment, NetSegmentExt.Flags.CustomsMask);
 
                     segmentExt.Start.m_flags = segmentExt.Start.m_flags.SetMaskedFlags(customFlags.SegmentEnd, NetSegmentEnd.Flags.CustomsMask);
@@ -194,11 +200,12 @@ namespace AdaptiveRoads.NSInterface {
                 }
                 container_ = panel;
                 var mask = EditPrefab.GatherARCustomFlags();
-                ARCustomFlags = ReadSelection(EditPrefab, mask) ?? new ARCustomFlags(EditPrefab.m_lanes.Length);
+                ARCustomFlags = ReadSelection(EditPrefab, out var values, mask) ?? new ARCustomFlags(EditPrefab.m_lanes.Length);
                 subContainer_ = panel.AddUIComponent<AR_NS_FlagsPanel>();
                 subContainer_.Ground = ground;
                 subContainer_.Shared = mask;
                 subContainer_.Model = ARCustomFlags;
+                subContainer_.Values = values;
                 Log.Succeeded();
             } catch (Exception ex) { ex.Log(); }
         }
@@ -248,10 +255,67 @@ namespace AdaptiveRoads.NSInterface {
         
 
         public bool IsDefault => EditPrefab != null &&
-            (ARCustomFlags?.IsDefault() ?? (ReadSelection(EditPrefab) == null));
+            (ARCustomFlags?.IsDefault() ?? (ReadSelection(EditPrefab, out _) == null));
 
         public override bool Enabled => LifeCycle.ConflictGuard.CanRun &&
-            BasePrefab.AllElevations().Any(info => info.QualifiedFlags().Any());
+            BasePrefab.AllElevations().Any(info => info.QualifiedFlags().Any() || ValueNames(info) != null);
+
+        private const string ValuesKey = "MOD_AR_SegmentUserValues";
+
+        internal static UserValueNames[]? ValueNames(NetInfo info) {
+            var names = info?.GetMetaData()?.UserDataNamesSet?.Segment?.ValueNames;
+            if (names == null || names.Length == 0) return null;
+            foreach (var name in names)
+                if (name.Items == null || name.Items.Length == 0 || Array.IndexOf(name.Items, null) >= 0)
+                    return null;
+            return names;
+        }
+
+        private static bool Valid(UserValueNames[] names, int[] values) {
+            if (names.Length != values.Length) return false;
+            for (int i = 0; i < names.Length; ++i)
+                if (values[i] < 0 || values[i] >= names[i].Items.Length) return false;
+            return true;
+        }
+
+        private static int[]? DecodeValues(UserValueNames[] names, string encoded) {
+            var parts = encoded.Split(',');
+            if (parts.Length != names.Length) return null;
+            var values = new int[names.Length];
+            for (int i = 0; i < parts.Length; ++i)
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out values[i]))
+                    return null;
+            return Valid(names, values) ? values : null;
+        }
+
+        private static string EncodeValues(int[] values) =>
+            string.Join(",", Array.ConvertAll(values, v => v.ToString(CultureInfo.InvariantCulture)));
+
+        internal void ChangeValue(int[] values, int slot, int value) {
+            if (!LifeCycle.ConflictGuard.CanRun || values[slot] == value ||
+                !(ValueNames(EditPrefab) is UserValueNames[] names) ||
+                value < 0 || value >= names[slot].Items.Length) return;
+            values[slot] = value;
+            string encoded = EncodeValues(values);
+            ActiveSelectionData.Instance.SetValue(EditPrefab, ValuesKey, encoded);
+            ARCustomFlags.SegmentUserValues = encoded;
+            Change();
+        }
+
+        private bool PickValues(ushort id, NetInfo info) {
+            var names = ValueNames(info);
+            if (names == null) return false;
+            var source = id.ToSegmentExt().UserData.UserValues;
+            var values = source == null ? new int[names.Length] : (int[])source.Clone();
+            if (!Valid(names, values)) return false;
+            string encoded = EncodeValues(values);
+            var store = ActiveSelectionData.Instance;
+            if (store.GetValue(info, ValuesKey) != encoded) {
+                store.SetValue(info, ValuesKey, encoded);
+                ARCustomFlags = null;
+            }
+            return true;
+        }
 
         public override void LoadWithData(ICloneable data) {
             if (!LifeCycle.ConflictGuard.CanRun) return;
@@ -261,7 +325,7 @@ namespace AdaptiveRoads.NSInterface {
                 var family = BasePrefab;
                 if (family == null || !family.AllElevations().Contains(EditPrefab))
                     LoadActiveSelection();
-                if (family == null || !(data is ARCustomFlags source) || source.Lanes == null) return;
+                if (family == null) return;
                 var field = ReflectionHelpers.GetField<NetworkSkins.Tool.PipetteTool>(
                     "HoveredSegmentId", throwOnError: false);
                 if (!(field?.GetValue(null) is ushort id) || !NetUtil.IsSegmentValid(id)) return;
@@ -269,11 +333,15 @@ namespace AdaptiveRoads.NSInterface {
                 if (skins == null || id >= skins.Length) return;
                 var skin = skins[id];
                 var info = id.ToSegment().Info;
-                if (skin == null || info == null || skin.Prefab != info ||
+                if (info == null || (skin != null && skin.Prefab != info) ||
                     !family.AllElevations().Contains(info)) return;
-                var mod = skin.Modifiers.OfType<CustomDataCollectionModifier>().FirstOrDefault();
+                var mod = skin?.Modifiers.OfType<CustomDataCollectionModifier>().FirstOrDefault();
                 if (!ReferenceEquals(mod?.Data?[ID], data)) return;
-                import_ = source.Clone();
+                if (data is ARCustomFlags source && source.Lanes != null) import_ = source.Clone();
+                bool picked = false;
+                try { picked = PickValues(id, info); }
+                catch (Exception ex) { ex.Log(); }
+                if (import_ == null && !picked) return;
                 initializedFamily_ = family;
                 if (EditPrefab != info) ARCustomFlags = null;
                 EditPrefab = info;
@@ -288,8 +356,13 @@ namespace AdaptiveRoads.NSInterface {
             ARCustomFlags = null;
         }
 
-        private static ARCustomFlags ReadSelection(NetInfo info, ARCustomFlags mask = null) {
+        private static ARCustomFlags ReadSelection(NetInfo info, out int[]? values, ARCustomFlags mask = null) {
             ARCustomFlags result = null;
+            values = null;
+            if (ValueNames(info) is UserValueNames[] names &&
+                ActiveSelectionData.Instance.GetValue(info, ValuesKey) is string encoded &&
+                (values = DecodeValues(names, encoded)) != null)
+                result = new ARCustomFlags(info.m_lanes.Length) { SegmentUserValues = encoded };
             foreach (var pair in mask?.IterateAll() ?? info.QualifiedFlags()) {
                 string key = GetFlagKey(pair.Key, pair.Value);
                 if (ActiveSelectionData.Instance.GetBoolValue(info, key) != true) continue;
@@ -328,6 +401,7 @@ namespace AdaptiveRoads.NSInterface {
                 import_ = null;
                 ARCustomFlags = null;
                 foreach (var info in BasePrefab.AllElevations().Distinct()) {
+                    ActiveSelectionData.Instance.ClearValue(info, ValuesKey);
                     foreach (var pair in info.QualifiedFlags())
                         ActiveSelectionData.Instance.ClearValue(info, GetFlagKey(pair.Key, pair.Value));
                 }
@@ -347,7 +421,7 @@ namespace AdaptiveRoads.NSInterface {
                 Log.Called();
                 var ret = new Dictionary<NetInfo, ICloneable>();
                 foreach (var elevationInfo in BasePrefab.AllElevations().Distinct()) {
-                    var elevationFlag = ReadSelection(elevationInfo);
+                    var elevationFlag = ReadSelection(elevationInfo, out _);
                     if (elevationFlag != null) {
                         ret[elevationInfo] = elevationFlag;
                     }
