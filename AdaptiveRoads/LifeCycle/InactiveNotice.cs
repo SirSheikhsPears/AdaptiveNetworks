@@ -88,27 +88,24 @@ namespace AdaptiveRoads.LifeCycle {
                 throw new InvalidOperationException("No usable UI font");
 
             string fullName = UserMod.GuardFullName;
-            paragraphs_.Add("{" + fullName + "} is disabled in Content Manager." +
+            paragraphs_.Add("{" + fullName + "} is OFF in Content Manager." +
                 (directLoadInterrupted ? "\n" + ConflictGuardText.AutoLoadStoppedLine : ""));
             if (tm != ConflictGuardDependency.Status.Unknown || otherAN != ConflictGuard.ANCompetitorPresence.None) {
                 if (otherAN == ConflictGuard.ANCompetitorPresence.Enabled)
-                    paragraphs_.Add("Another version of Adaptive Networks is enabled. ANR is disabled, but its DLL may still be loaded. Exclude one of the Adaptive Networks versions before restarting.");
+                    paragraphs_.Add("Another version of Adaptive Networks is ON.");
                 else if (otherAN == ConflictGuard.ANCompetitorPresence.IncludedDisabled)
-                    paragraphs_.Add("Another version of Adaptive Networks is included but disabled. Its AdaptiveRoads.dll may still collide with ANR. Exclude one of the competing versions before restarting.");
-                if (tm == ConflictGuardDependency.Status.Active)
-                    paragraphs_.Add("{TM:PE is enabled} in Content Manager (API connection not verified).");
-                else if (tm == ConflictGuardDependency.Status.Disabled)
-                    paragraphs_.Add("{TM:PE is disabled} in Content Manager.");
+                    paragraphs_.Add("Another version of Adaptive Networks is included in Content Manager, but OFF.");
+                if (tm == ConflictGuardDependency.Status.Disabled)
+                    paragraphs_.Add("{TM:PE is disabled.} Turn it ON in Content Manager.");
                 else if (tm == ConflictGuardDependency.Status.NotDetected)
-                    paragraphs_.Add("{TM:PE was not detected.} Check your TM:PE subscription, SKYVE playset and Content Manager settings.");
-                else
-                    paragraphs_.Add("TM:PE status could not be verified. Check Content Manager, your TM:PE subscription or SKYVE playset.");
+                    paragraphs_.Add("{TM:PE was not detected.} Check your subscription and turn {TM:PE ON} in Content Manager.");
+                else if (tm != ConflictGuardDependency.Status.Active)
+                    paragraphs_.Add("TM:PE status could not be verified. Check your subscription and Content Manager settings.");
             }
-            paragraphs_.Add(tm == ConflictGuardDependency.Status.Disabled
-                ? "{Don't panic!} Go to Content Manager and enable both {" + fullName + "} and {TM:PE}!"
-                : "{Don't panic!} Go to Content Manager and enable {" + fullName + "} easily!");
-            paragraphs_.Add("{Quit to desktop.}");
-            paragraphs_.Add("Make sure no other version of Adaptive Networks is loaded, then restart the game.");
+            paragraphs_.Add(otherAN == ConflictGuard.ANCompetitorPresence.None
+                ? "Turn {" + fullName + "} ON in Content Manager."
+                : ConflictGuardText.ConflictAction);
+            paragraphs_.Add("{Quit to desktop, then restart the game.}");
             bool assetEditorRequested = ConflictGuard.IsEditorDirectLoadRequested();
 
             paragraphs_.Add(assetEditorRequested

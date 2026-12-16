@@ -3,7 +3,10 @@ namespace AdaptiveRoads.LifeCycle {
 
     internal static class ConflictGuardText {
         internal const string AutoLoadStoppedLine =
-            "So direct save loading was broken off — but nothin’s really broken.";
+            "So automatic save loading was stopped.";
+        internal const string ConflictAction =
+            "Include only one version of Adaptive Networks. Turning a mod OFF can still leave parts of its files loaded and running. " +
+            "To use ANR, {exclude or unsubscribe the other version} and make sure {ANR is ON} in Content Manager.";
         internal sealed class Message {
             internal string Title;
             internal readonly List<string> Paragraphs = new List<string>();
@@ -14,8 +17,6 @@ namespace AdaptiveRoads.LifeCycle {
             ConflictGuardDependency.Status tm, bool editor, bool interrupted) {
             string shortName = UserMod.GuardShortName;
             string fullName = UserMod.GuardFullName;
-            bool disabled = disable == ConflictGuard.DisableResult.Disabled;
-            bool warning = ConflictGuardDependency.IsWarning(tm);
             var message = new Message();
             message.Title = shortName + " \u2014 " + (conflict ? "Mod Conflict"
                 : tm == ConflictGuardDependency.Status.NotDetected ? "TM:PE Not Found"
@@ -28,24 +29,22 @@ namespace AdaptiveRoads.LifeCycle {
             if (conflict) {
                 string cause = ConflictGuard.CurrentANCompetitor ==
                     ConflictGuard.ANCompetitorPresence.IncludedDisabled
-                    ? "Another version of Adaptive Networks is included but disabled in Content Manager."
-                    : "Another version of Adaptive Networks is enabled.";
+                    ? "Another version of Adaptive Networks is included in Content Manager, but OFF."
+                    : "Another version of Adaptive Networks is ON.";
                 if (tm == ConflictGuardDependency.Status.Disabled) cause += " {TM:PE is disabled.}";
                 else if (tm == ConflictGuardDependency.Status.NotDetected) cause += " {TM:PE was not detected.}";
                 else if (tm == ConflictGuardDependency.Status.ConnectionProblem)
                     cause += " {" + shortName + "} detected a problem with {TM:PE}.";
                 message.Paragraphs.Add(cause);
-                message.Paragraphs.Add(!disabled ? "{" + shortName + "} could not be disabled automatically."
-                    : warning ? "{" + shortName + "} has been disabled to prevent conflicts."
-                    : "To prevent conflicts, {" + fullName + "} has been disabled.");
-                message.Paragraphs.Add("However some Adaptive Networks roads may load without their additional properties (flags), potentially affecting their appearance and behavior.");
+                message.Paragraphs.Add("{" + shortName + "} did not start - it was turned OFF to prevent conflicts.");
+                message.Paragraphs.Add("Some Adaptive Networks roads may load with all their additional models, potentially affecting their visual appearance.");
             } else if (tm == ConflictGuardDependency.Status.NotDetected) {
                 message.Paragraphs.Add("{" + fullName + "} {could not detect TM:PE}, which is required for some network features.");
             } else if (tm == ConflictGuardDependency.Status.Disabled) {
                 message.Paragraphs.Add("{" + fullName + "} detected that {TM:PE is disabled.}");
-                message.Paragraphs.Add("{Don't panic!} Just some network features may not work correctly, so ;)");
+                message.Paragraphs.Add("Some network features may not work properly.");
             } else {
-                message.Paragraphs.Add("{" + shortName + "} detected a problem with {TM:PE}. So, some network features may not work correctly.");
+                message.Paragraphs.Add("{" + shortName + "} detected a problem with {TM:PE}. So, some network features related to {TM:PE} may not work correctly.");
             }
             if (interrupted && message.Paragraphs.Count > 0) {
                 // Insert after the first sentence, outside a closing emphasis brace.
@@ -63,25 +62,17 @@ namespace AdaptiveRoads.LifeCycle {
             }
             string action = "";
             if (tm == ConflictGuardDependency.Status.NotDetected)
-                action = "Check that {TM:PE is installed and enabled} in Content Manager, then restart the game.";
+                action = "Check that {TM:PE is installed and turned ON} in Content Manager" +
+                    (conflict ? "." : ", then restart the game.");
             else if (tm == ConflictGuardDependency.Status.Disabled)
-                action = "{Enable TM:PE} in Content Manager and restart the game.";
+                action = "{Turn ON TM:PE} in Content Manager" + (conflict ? "." : " and restart the game.");
             else if (tm == ConflictGuardDependency.Status.ConnectionProblem)
-                action = "Make sure both mods are up to date. Still broken? My bad, brain.exe crashed - forgot to update ANR...  If the problem persists, {report it on the ANR Workshop page. Please ;)}";
-            if (conflict) {
-                if (ConflictGuard.CurrentANCompetitor ==
-                    ConflictGuard.ANCompetitorPresence.IncludedDisabled)
-                    action = warning
-                        ? "{But don't panic!} Exclude the other Adaptive Networks version from your playset. " + action
-                        : "{But don't panic!} Exclude the other Adaptive Networks version from your playset, then restart the game.";
-                else
-                    action = warning ? "{But don't panic!} Just keep one Adaptive Networks version enabled. " + action
-                        : "{But don't panic!} Just keep one version of Adaptive Networks enabled, then restart the game.";
-            }
-            message.Paragraphs.Add(action);
-            message.Paragraphs.Add("{Quit to desktop.}");
+                action = "Make sure both mods are up to date. Still broken? Please report it on the ANR Workshop page.";
+            if (conflict) message.Paragraphs.Add(ConflictAction);
+            if (action.Length != 0) message.Paragraphs.Add(action);
+            message.Paragraphs.Add(conflict ? "{Quit to desktop, then restart the game.}" : "{Quit to desktop.}");
             string save = editor ? "Do not save this session now!" : "Do not save your city now!";
-            message.Paragraphs.Add(conflict ? "{" + save + "}" : "{" + save + "} (until the issue is resolved).");
+            message.Paragraphs.Add("{" + save + "}");
             return message;
         }
     }
