@@ -18,6 +18,7 @@ namespace AdaptiveRoads.NSInterface.UI {
         internal NetInfo Ground;
         internal ARCustomFlags Shared;
         internal ARCustomFlags Model;
+        internal int[]? Values;
 
         public override void Awake() {
             try {
@@ -69,6 +70,7 @@ namespace AdaptiveRoads.NSInterface.UI {
                 if (Shared.Segment != default) {
                     AddSegmentFlags(content);
                 }
+                AddValues(content, Prefab);
                 for (int i = 0; i < Shared.Lanes.Length; ++i) {
                     if (Shared.Lanes[i] != 0) AddLaneFlags(content, i, Shared.Lanes[i]);
                 }
@@ -93,6 +95,25 @@ namespace AdaptiveRoads.NSInterface.UI {
                 SegmentFlagToggle.Add(subPanel, flag);
             }
 
+        }
+
+        void AddValues(UIPanel content, NetInfo info) {
+            var names = ANImplementation.ValueNames(info);
+            if (names == null) return;
+            var values = Values ?? new int[names.Length];
+            for (int i = 0; i < names.Length; ++i) {
+                int slot = i;
+                var row = AddPanel(content, 0);
+                row.AddUIComponent<UILabel>().text = names[i].Title + ":";
+                var list = row.AddUIComponent<ValueList>();
+                list.items = names[i].Items;
+                list.selectedIndex = values[i];
+                list.eventSelectedIndexChanged += (_, index) => {
+                    if (list.isVisible && list.isEnabled && Impl != null && Prefab == info &&
+                        ReferenceEquals(Model, Impl.ARCustomFlags))
+                        Impl.ChangeValue(values, slot, index);
+                };
+            }
         }
 
         public void AddLaneFlags(UIPanel container, int laneIndex, NetLaneExt.Flags mask) {
@@ -187,7 +208,7 @@ namespace AdaptiveRoads.NSInterface.UI {
         }
 
         // OpenPopup adds a child to the NSC root before eventDropdownOpen.
-        private sealed class ElevationList : KianCommons.UI.Helpers.UIDropDownExt {
+        private class ElevationList : KianCommons.UI.Helpers.UIDropDownExt {
             static void SkipLayout(UIComponent root, UIComponent child) {
                 if (child is UIListBox) {
                     root.eventComponentAdded -= SkipLayout;
@@ -214,12 +235,81 @@ namespace AdaptiveRoads.NSInterface.UI {
             }
         }
 
+        private sealed class ValueList : ElevationList {
+            int original_ = -1;
+            readonly System.Collections.Generic.List<UIComponent> watched_ = new();
+
+            public override void Awake() {
+                base.Awake();
+                width = 220;
+                ((UIButton)triggerButton).atlas = atlas;
+                triggerButton = this;
+                enableMouseWheel = false;
+                autoListWidth = true;
+                eventDropdownOpen += Open;
+                eventDropdownClose += (UIDropDown d, UIListBox p, ref bool handled) => EndPreview();
+                eventVisibilityChanged += (_, visible) => { if (!visible) Cancel(); };
+                eventIsEnabledChanged += (_, enabled) => { if (!enabled) Cancel(); };
+            }
+
+            // The native list previews on mouse-down and arrow keys, even before Escape.
+            protected override void OnSelectedIndexChanged() {
+                if (original_ >= 0) m_SelectedIndex = original_;
+                else base.OnSelectedIndexChanged();
+            }
+
+            void Open(UIDropDown list, UIListBox popup, ref bool handled) {
+                original_ = selectedIndex;
+                popup.eventItemClicked += (_, index) => Accept(index);
+                popup.eventKeyDown += (_, key) => {
+                    if (key.keycode == KeyCode.Return || key.keycode == KeyCode.Space)
+                        Accept(popup.selectedIndex);
+                };
+                PositionPopup(list, popup, ref handled);
+                for (UIComponent c = this; c != null; c = c.parent) {
+                    watched_.Add(c);
+                    c.eventPositionChanged += Moved;
+                }
+            }
+
+            void Accept(int index) {
+                Cancel();
+                if (index >= 0 && index < items.Length) selectedIndex = index;
+            }
+
+            void Moved(UIComponent sender, Vector2 position) => Cancel();
+
+            void EndPreview() {
+                original_ = -1;
+                foreach (var c in watched_) c.eventPositionChanged -= Moved;
+                watched_.Clear();
+            }
+
+            void Cancel() {
+                EndPreview();
+                ClosePopup(false);
+            }
+
+            public override void OnDisable() {
+                EndPreview();
+                base.OnDisable();
+            }
+        }
+
         static void PositionPopup(UIDropDown list, UIListBox popup, ref bool handled) {
             var view = list.GetUIView();
             popup.parent.RemoveUIComponent(popup);
             view.AttachUIComponent(popup.gameObject);
             var position = list.absolutePosition;
-            position.y += position.y + list.height + popup.height <= view.GetScreenResolution().y
+            var screen = view.GetScreenResolution();
+            if (list is ValueList) {
+                float room = Mathf.Max(position.y, screen.y - position.y - list.height);
+                popup.height = Mathf.Min(popup.height, Mathf.Floor(room));
+                popup.width = Mathf.Min(popup.width, screen.x);
+                position.x = Mathf.Clamp(position.x, 0f, screen.x - popup.width);
+                popup.EnsureVisible(list.selectedIndex);
+            }
+            position.y += position.y + list.height + popup.height <= screen.y
                 ? list.height : -popup.height;
             popup.absolutePosition = position;
             popup.Show();

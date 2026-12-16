@@ -13,6 +13,8 @@ namespace AdaptiveRoads.NSInterface {
         public NetSegmentEnd.Flags SegmentEnd;
         public NetNodeExt.Flags Node;
         public NetLaneExt.Flags[] Lanes;
+        // Immutable snapshot. Null leaves segment values untouched, including on legacy skins.
+        public string? SegmentUserValues;
 
         public ARCustomFlags() { }
         public ARCustomFlags(int nLanes) {
@@ -109,6 +111,7 @@ namespace AdaptiveRoads.NSInterface {
                 Segment.Equals(data.Segment) &&
                 SegmentEnd.Equals(data.SegmentEnd) &&
                 Node.Equals(data.Node) &&
+                SegmentUserValues == data.SegmentUserValues &&
                 Lanes.SequenceEqual(data.Lanes);
         }
 
@@ -120,7 +123,7 @@ namespace AdaptiveRoads.NSInterface {
                 hc = unchecked(hc * 314159 + Node.GetHashCode());
                 for(int i = 0; i < Lanes.Length; ++i)
                     hc = unchecked(hc * 314159 + Lanes[i].GetHashCode());
-                return hc;
+                return SegmentUserValues == null ? hc : hc * 314159 + SegmentUserValues.GetHashCode();
             }
         }
 
@@ -129,6 +132,7 @@ namespace AdaptiveRoads.NSInterface {
                 Segment == default &&
                 SegmentEnd == default &&
                 Node == default &&
+                SegmentUserValues == null &&
                 Lanes.All(lane => lane == default);
         }
 
