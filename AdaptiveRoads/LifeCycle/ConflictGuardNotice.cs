@@ -160,7 +160,6 @@ namespace AdaptiveRoads.LifeCycle {
                         if (Time.realtimeSinceStartup - unverifiedSince_ < 1.5f) return;
                     }
                 }
-                if (isMainMenu && !direct_ && scene.name == "IntroScreen") return;
                 var view = UIView.GetAView();
                 if (view == null || !UIView.isVisible || view.defaultFont == null) return;
                 if (isMainMenu) {
