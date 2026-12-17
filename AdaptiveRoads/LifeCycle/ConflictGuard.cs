@@ -32,24 +32,22 @@ namespace AdaptiveRoads.LifeCycle {
             DependencyStatus = ConflictGuardDependency.Status.Unknown;
             bool conflict = false;
             PluginManager.PluginInfo own = null;
-            PluginManager.PluginInfo? match = null;
-            bool byFile = false, otherInstanceCreated = false;
+            ANMatch match = default;
             PluginManager.PluginInfo[] plugins = null;
             try {
                 if (!PluginManager.exists) throw new InvalidOperationException("Plugin catalog unavailable");
                 plugins = PluginManager.instance.GetPluginsInfo().ToArray();
                 try { own = ResolveOwn(plugins); }
                 catch (Exception ex) { Write("self identity unavailable for disable: " + ex.GetType().Name); }
-                CurrentANCompetitor = FindANCompetitor(plugins, self, own,
-                    out match, out byFile, out otherInstanceCreated);
+                CurrentANCompetitor = InspectANCompetitor(plugins, self, own, out match);
                 conflict = CurrentANCompetitor != ANCompetitorPresence.None;
             } catch (Exception ex) { Write("AN inspection UNKNOWN; no conflict asserted: " + ex.GetType().Name); }
 
             // TM status has no path to the admission decision or the own-plugin setter.
-            if (plugins != null) DependencyStatus = ConflictGuardDependency.Inspect(plugins, self);
+            if (plugins != null) DependencyStatus = ConflictGuardDependency.Inspect(plugins, self, ref match);
             decision_ = conflict ? Decision.Blocked : Decision.Allowed;
-            if (conflict) WriteBlocked(own, match, byFile, otherInstanceCreated);
-            else Write("decision=" + decision_ + "; TMPE=" + DependencyStatus);
+            Write("decision=" + decision_ + "; TMPE=" + DependencyStatus +
+                (conflict ? CompetitorDetails(own, CurrentANCompetitor, match) : ""));
 
             // Loading ANR alongside another AN version may cause a CLR type-identity conflict between AdaptiveRoads assemblies:
             // deserialized AssetData may resolve to ANR instead of the other active AN mod, causing a failed cast and
@@ -320,17 +318,17 @@ namespace AdaptiveRoads.LifeCycle {
         internal enum ANCompetitorPresence { None, Enabled, IncludedDisabled }
         internal static ANCompetitorPresence CurrentANCompetitor { get; private set; }
 
-        internal static ANCompetitorPresence InspectANCompetitor(
-            PluginManager.PluginInfo[] plugins, IUserMod self,
-            PluginManager.PluginInfo own = null) =>
-            FindANCompetitor(plugins, self, own, out _, out _, out _);
+        internal struct ANMatch {
+            internal PluginManager.PluginInfo? Plugin;
+            internal bool InstanceCreated;
+            internal Assembly? Source;
+            internal Version? Version;
+            internal string? Name;
+        }
 
-        private static ANCompetitorPresence FindANCompetitor(
-            PluginManager.PluginInfo[] plugins, IUserMod self, PluginManager.PluginInfo? own,
-            out PluginManager.PluginInfo? match, out bool byFile, out bool otherInstanceCreated) {
-            match = null;
-            byFile = false;
-            otherInstanceCreated = false;
+        internal static ANCompetitorPresence InspectANCompetitor(
+            PluginManager.PluginInfo[] plugins, IUserMod self, PluginManager.PluginInfo? own, out ANMatch match) {
+            match = default;
             if (plugins == null) return ANCompetitorPresence.None;
             bool disabledFound = false;
             foreach (var plugin in plugins) {
@@ -339,12 +337,12 @@ namespace AdaptiveRoads.LifeCycle {
                     bool created = plugin.instanceCreated;
                     if (created && ReferenceEquals(plugin.userModInstance, self))
                         continue;
-                    if (!HasANIdentity(plugin, out bool file)) continue;
+                    if (!HasANIdentity(plugin, out var identity)) continue;
                     bool enabled = plugin.isEnabled;
                     if (!disabledFound || enabled) {
-                        match = plugin;
-                        byFile = file;
-                        otherInstanceCreated = created;
+                        match = identity;
+                        match.Plugin = plugin;
+                        match.InstanceCreated = created;
                     }
                     if (enabled) return ANCompetitorPresence.Enabled;
                     disabledFound = true;
@@ -356,13 +354,16 @@ namespace AdaptiveRoads.LifeCycle {
                 : ANCompetitorPresence.None;
         }
 
-        private static bool HasANIdentity(PluginManager.PluginInfo plugin, out bool byFile) {
-            byFile = false;
+        private static bool HasANIdentity(PluginManager.PluginInfo plugin, out ANMatch identity) {
+            identity = default;
             try {
                 foreach (Assembly assembly in plugin.GetAssemblies()) {
                     if (assembly == null) continue;
                     Type type = assembly.GetType("AdaptiveRoads.LifeCycle.UserMod", false);
-                    if (type != null && IsAdaptiveNetworks(type)) return true;
+                    if (type != null && IsAdaptiveNetworks(type)) {
+                        identity.Source = assembly;
+                        return true;
+                    }
                 }
             } catch (Exception ex) {
                 Write("AN assembly identity inconclusive: " + ex.GetType().Name);
@@ -373,8 +374,9 @@ namespace AdaptiveRoads.LifeCycle {
                 string dll = System.IO.Path.Combine(folder, "AdaptiveRoads.dll");
                 if (!System.IO.File.Exists(dll)) return false;
                 // PE manifest read only; does not load or execute the candidate DLL.
-                byFile = true;
-                return String.Equals(AssemblyName.GetAssemblyName(dll).Name,
+                var manifest = AssemblyName.GetAssemblyName(dll);
+                identity.Version = manifest.Version;
+                return String.Equals(manifest.Name,
                     "AdaptiveRoads", StringComparison.OrdinalIgnoreCase);
             } catch (Exception ex) {
                 Write("AN file identity inconclusive: " + ex.GetType().Name);
@@ -404,24 +406,34 @@ namespace AdaptiveRoads.LifeCycle {
             return id.AsUInt64.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private static void WriteBlocked(PluginManager.PluginInfo? own, PluginManager.PluginInfo? match,
-            bool byFile, bool otherInstanceCreated) {
-            string line = "decision=Blocked; details=Unknown";
+        private static string LogField(string? value) {
+            if (value == null || value.Length == 0 || value.IndexOf('\\') >= 0 || value.IndexOf('/') >= 0)
+                return "Unknown";
+            return value.Replace('\r', ' ').Replace('\n', ' ').Replace(';', ',');
+        }
+
+        internal static string CompetitorDetails(PluginManager.PluginInfo? own, ANCompetitorPresence state,
+            ANMatch match) {
+            if (state == ANCompetitorPresence.None) return "; state=None";
+            string details = "; otherInstanceCreated=" + match.InstanceCreated;
             try {
-                line = "decision=Blocked; TMPE=" + DependencyStatus
-                    + "; otherInstanceCreated=" + otherInstanceCreated;
-                string? a = own?.modPath, b = match?.modPath;
+                string? a = own?.modPath, b = match.Plugin?.modPath;
                 string paths = String.IsNullOrEmpty(a) || String.IsNullOrEmpty(b) ? "Unknown"
                     : String.Equals(a, b, StringComparison.OrdinalIgnoreCase) ? "Same" : "Different";
-                line += "; ownResolved=" + (own != null) + "; own=" + CatalogId(own)
-                    + "; other=" + CatalogId(match) + "; state=" + CurrentANCompetitor
-                    + "; via=" + (byFile ? "DllManifest" : "AssemblyTypes") + "; paths=" + paths;
-            } catch { /* Keep the decision even if diagnostic details are unavailable. */ }
-            Write(line);
+                string other = CatalogId(match.Plugin);
+                details += "; ownResolved=" + (own != null) + "; own=" + CatalogId(own)
+                    + "; other=" + other + "; state=" + state
+                    + "; via=" + (match.Source == null ? "DllManifest" : "AssemblyTypes") + "; paths=" + paths;
+                details += "; otherName=" + LogField(match.Name)
+                    + "; otherVersion=" + (match.Version?.ToString() ?? "Unknown");
+                if (other == "Local")
+                    details += "; otherFolder=" + LogField(System.IO.Path.GetFileName(b?.TrimEnd('\\', '/')));
+            } catch { /* Keep the available fields if a diagnostic is unavailable. */ }
+            return details;
         }
 
         internal static void Write(string message) {
-            try { UnityEngine.Debug.Log("[ANR ConflictGuard] " + message); }
+            try { UnityEngine.Debug.Log("[ANRCG] ConflictGuard " + message); }
             catch { /* Logging must not change admission or cleanup. */ }
         }
     }

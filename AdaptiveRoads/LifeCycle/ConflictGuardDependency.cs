@@ -10,15 +10,21 @@ namespace AdaptiveRoads.LifeCycle {
             return status == Status.NotDetected || status == Status.Disabled || status == Status.ConnectionProblem;
         }
 
-        internal static Status Inspect(PluginManager.PluginInfo[] plugins, IUserMod self) {
+        internal static Status Inspect(PluginManager.PluginInfo[] plugins, IUserMod self,
+            ref ConflictGuard.ANMatch match) {
             bool candidateUncertain = false, unidentified = false, found = false, active = false;
             foreach (var plugin in plugins) {
                 if (plugin == null) continue;
                 bool candidate = false;
                 try {
                     bool legacyHint = false;
-                    foreach (var assembly in plugin.GetAssemblies())
-                        if (assembly != null && assembly.GetName().Name == "TrafficManager") { legacyHint = true; candidate = true; }
+                    bool selected = ReferenceEquals(plugin, match.Plugin);
+                    foreach (var assembly in plugin.GetAssemblies()) {
+                        if (assembly == null) continue;
+                        var identity = assembly.GetName();
+                        if (selected && ReferenceEquals(assembly, match.Source)) match.Version = identity.Version;
+                        if (identity.Name == "TrafficManager") { legacyHint = true; candidate = true; }
+                    }
                     if (!plugin.instanceCreated) {
                         // isEnabled=false alone does not prove a deliberate disable when creation failed.
                         if (candidate) candidateUncertain = true;
@@ -35,6 +41,7 @@ namespace AdaptiveRoads.LifeCycle {
                     // Content Manager's existing public label survives DLL/type rearrangement.
                     // Read once; no constructors, manager getters or lifecycle calls.
                     string label = instance.Name;
+                    if (selected && match.InstanceCreated) match.Name = label;
                     bool publicLabel = IsPublicLabel(label);
                     candidate = candidate || publicLabel;
                     if (!publicLabel) {

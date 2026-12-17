@@ -25,10 +25,10 @@ namespace AdaptiveRoads.LifeCycle {
                 attempted_ ||
                 ConflictGuard.State != ConflictGuard.Decision.Pending)
                 return;
-            Debug.Log("[ANR InactiveNotice] MainMenu sceneLoaded; reason=" +
+            Debug.Log("[ANRCG] InactiveNotice MainMenu sceneLoaded; reason=" +
                 ConflictGuard.GetStartupAutoLoadReason(self_));
             var result = ConflictGuard.TryCancelStartupAutoLoad(self_, true);
-            Debug.Log("[ANR InactiveNotice] MainMenu AutoLoad result=" + result);
+            Debug.Log("[ANRCG] InactiveNotice MainMenu AutoLoad result=" + result);
         }
 
         private void Update() {
@@ -43,7 +43,7 @@ namespace AdaptiveRoads.LifeCycle {
 
                 var result = ConflictGuard.TryCancelStartupAutoLoad(self_, false);
                 if (result != ConflictGuard.StartupAutoLoadResult.None)
-                    Debug.Log("[ANR InactiveNotice] Update AutoLoad result=" + result);
+                    Debug.Log("[ANRCG] InactiveNotice Update AutoLoad result=" + result);
 
                 if (Time.realtimeSinceStartup > deadline_) {
                     Finish();
@@ -93,7 +93,7 @@ namespace AdaptiveRoads.LifeCycle {
                 }
 
                 bool isEnabled;
-                if (!TryReadOwnState(out isEnabled)) {
+                if (!TryReadOwnState(out isEnabled, out var own)) {
                     readySince_ = 0f;
                     return;
                 }
@@ -119,7 +119,7 @@ namespace AdaptiveRoads.LifeCycle {
                     if (unverifiedSince_ < 0f) unverifiedSince_ = Time.realtimeSinceStartup;
                     if (Time.realtimeSinceStartup - unverifiedSince_ < 1.5f) return;
                 }
-                if (InactiveNotice.TryOpen(interrupted, self_, direct && !interrupted)) {
+                if (InactiveNotice.TryOpen(interrupted, self_, direct && !interrupted, own)) {
                     attempted_ = true;
                     Finish();
                 } else {
@@ -127,13 +127,14 @@ namespace AdaptiveRoads.LifeCycle {
                 }
             } catch (Exception ex) {
                 Debug.LogWarning(
-                    "[ANR InactiveNotice] Gate failed: " +
+                    "[ANRCG] InactiveNotice Gate failed: " +
                     ex.GetType().Name);
                 Finish();
             }
         }
 
-        private bool TryReadOwnState(out bool isEnabled) {
+        private bool TryReadOwnState(out bool isEnabled, out PluginManager.PluginInfo? own) {
+            own = null;
             isEnabled = false;
             if (!PluginManager.exists) return false;
 
@@ -152,6 +153,7 @@ namespace AdaptiveRoads.LifeCycle {
                     continue;
 
                 matches++;
+                own = plugin;
                 isEnabled = plugin.isEnabled;
             }
 
