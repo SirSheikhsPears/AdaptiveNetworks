@@ -37,12 +37,11 @@ namespace AdaptiveRoads.LifeCycle {
                     cause += " {" + shortName + "} detected a problem with {TM:PE}.";
                 message.Paragraphs.Add(cause);
                 message.Paragraphs.Add("{" + shortName + "} did not start - it was turned OFF to prevent conflicts.");
-                message.Paragraphs.Add("Some Adaptive Networks roads may load with all their additional models, potentially affecting their visual appearance.");
             } else if (tm == ConflictGuardDependency.Status.NotDetected) {
                 message.Paragraphs.Add("{" + fullName + "} {could not detect TM:PE}, which is required for some network features.");
             } else if (tm == ConflictGuardDependency.Status.Disabled) {
                 message.Paragraphs.Add("{" + fullName + "} detected that {TM:PE is disabled.}");
-                message.Paragraphs.Add("Some network features may not work properly.");
+                message.Paragraphs.Add("Some network features related to {TM:PE} may not work properly.");
             } else {
                 message.Paragraphs.Add("{" + shortName + "} detected a problem with {TM:PE}. So, some network features related to {TM:PE} may not work correctly.");
             }
