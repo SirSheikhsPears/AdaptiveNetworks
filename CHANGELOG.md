@@ -1,5 +1,45 @@
 # Changelog
 
+## 4.0.7.0 — 2026-12-17 (Release — WS Alpha / GitHub install)
+
+Includes all fixes and improvements from 4.0.6.14 through 4.0.6.18.
+
+GitHub — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.7.0-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.7.0-INSTALL.sha256).
+
+## 4.0.6.18 — 2026-12-17 (Release — GitHub install)
+
+Includes the Network Skins (NSC) and Conflict Guard changes from 4.0.6.14–4.0.6.17.
+
+- **Conflict Guard — main menu** [`f774826`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f7748260530d2c698c13d4d681b91899e0be6cde) — Show mod conflict and TM:PE warnings when `IntroScreen` remains the active scene after the main menu loads.
+
+Build source [`f774826`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f7748260530d2c698c13d4d681b91899e0be6cde) · KianCommons `9edb716` · Configuration `ALPHA` · `source_state: clean`.
+
+GitHub [`427f2e0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/427f2e0dda44d50081079d18420ffc8e4dfb10ac) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.6.18-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.6.18-INSTALL.sha256).
+
+## 4.0.6.17 — 2026-12-17 (Local Alpha)
+
+- **Conflict Guard — warnings** [`88badb4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/88badb4cc0c4429ee22cf2f00361232ac058b3d2) — Remove the warning about additional road models. Clarify that disabling TM:PE may affect network features that depend on it.
+
+## 4.0.6.16 — 2026-12-16 (Local Alpha)
+
+- **NSC — Segment UserValues** [`63985b4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/63985b4788e84c20250967fb8798b088dcdc7744) — Add dropdowns for segment options defined by the asset. Save selections independently for each elevation and preserve existing segment values when applying older skins without UserValues.
+
+- **NSC — pipette and Node flags** [`63985b4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/63985b4788e84c20250967fb8798b088dcdc7744) — Pick up the segment’s current UserValues even when it has no skin. Use round checkboxes for Node flags and keep each flag independently selectable.
+
+- **Conflict Guard — messages and diagnostics** [`92b1c63`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/92b1c63bd91982dd69263c7370b76b22e1892656) — Clarify how to resolve conflicts between Adaptive Networks versions and address TM:PE warnings. Log plugin IDs, enabled state and detection method without exposing installation paths.
+
+## 4.0.6.15 — 2026-12-15 (Local Alpha)
+
+- **NSC — panel layout** [`9cda19d`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/9cda19dc4000c13761bcbbb7dd323f880f4317fc) — Scroll the flag list while keeping the elevation selector fixed. Limit panel height to two-thirds of the screen or the available space, whichever is smaller.
+
+- **NSC — Lane groups and elevation dropdown** [`9cda19d`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/9cda19dc4000c13761bcbbb7dd323f880f4317fc) — Reduce layout recalculations when expanding or collapsing Lane groups and fix the position of the elevation dropdown list.
+
+## 4.0.6.14 — 2026-12-15 (Local Alpha)
+
+- **NSC — Custom Flags** [`af361e5`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/af361e50de4301e2a5dd65131b101ff2e18444bf) — Show the flags used by each elevation, including Lane flags on networks without Segment flags. Keep selections independent across elevations.
+
+- **NSC — elevation selection and Network Anarchy integration** [`af361e5`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/af361e50de4301e2a5dd65131b101ff2e18444bf) — Follow forced Ground, Elevated, Bridge and Tunnel modes in Network Anarchy. Import flags from the picked skin only for the selected segment’s elevation.
+
 ## 4.0.6.12 — 2026-12-11 (Release — WS Alpha / GitHub install)
 
 - **Custom Flags UI:** [`2ee1872`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/2ee18720ed75336048de0ff7b096eb00090d11b1) — Add vertical scrolling, limit panel height, improve positioning and reduce redundant layout calculations.
