@@ -13,6 +13,7 @@ namespace AdaptiveRoads.LifeCycle {
             if (Interlocked.CompareExchange(ref scheduled_, 1, 0) != 0) return;
 
             try {
+                ConflictGuardNotice.Register();
                 var dispatcher = ThreadHelper.dispatcher;
                 UnityEngine.Debug.Log("[ANRCG] InactiveNotice Bootstrap dispatcher=" +
                     (dispatcher == null ? "NULL" : "READY") +

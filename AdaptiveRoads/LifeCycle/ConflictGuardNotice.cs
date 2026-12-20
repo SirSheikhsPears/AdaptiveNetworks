@@ -7,6 +7,8 @@ namespace AdaptiveRoads.LifeCycle {
     using ColossalFramework.Threading;
     using UnityEngine;
     using UnityEngine.SceneManagement;
+    using ModalFactory = System.Func<ColossalFramework.UI.UIView, System.Action<ColossalFramework.UI.UIPanel>,
+        System.Action, System.Collections.Generic.Dictionary<string, object>, System.Action>;
 
     // UI delivery only: no plugin/API scans. One attempt to create the panel; no reopening.
     internal sealed class ConflictGuardNotice : MonoBehaviour {
@@ -16,6 +18,8 @@ namespace AdaptiveRoads.LifeCycle {
         private float unverifiedSince_ = -1f;
         private ConflictGuard.DisableResult disabled_;
         private ConflictGuardDependency.Status tm_;
+        private ConflictGuard.ANCompetitorPresence other_;
+        private Version? otherVersion_;
         private LoadingManager deliveryLoader_;
         private bool editorEndOfFramePending_;
         private float deadline_;
@@ -31,10 +35,47 @@ namespace AdaptiveRoads.LifeCycle {
         private UITextureAtlas atlas_;
         private Texture2D iconTexture_, whiteTexture_, atlasTexture_;
         private Material material_;
-        private ConflictGuardText.Message message_;
+        private readonly List<string> paragraphs_ = new List<string>();
+
+        private const string BlockedKey = SessionKey + ".Blocked";
+        internal static bool HasPriority => Equals(AppDomain.CurrentDomain.GetData(BlockedKey), true)
+            || Equals(AppDomain.CurrentDomain.GetData(SessionKey), true);
+
+        private const string PresenterKey = SessionKey + ".Presenter";
+        private static KeyValuePair<Version, ModalFactory> Presenter =>
+            AppDomain.CurrentDomain.GetData(PresenterKey) is KeyValuePair<Version, ModalFactory> p ? p : default;
+
+        internal static void Register() {
+            var domain = AppDomain.CurrentDomain;
+            var version = UserMod.ModVersion;
+            lock (domain) {
+                if (version.CompareTo(Presenter.Key) > 0)
+                    domain.SetData(PresenterKey, new KeyValuePair<Version, ModalFactory>(version, CreatePanel));
+            }
+        }
+
+        internal static ModalFactory SelectFactory(out bool forward) {
+            var presenter = Presenter;
+            forward = UserMod.ModVersion.CompareTo(presenter.Key) < 0;
+            return forward ? presenter.Value : (ModalFactory)CreatePanel;
+        }
+
+        private static Action CreatePanel(UIView view, Action<UIPanel> assign, Action closed,
+            Dictionary<string, object> facts) {
+            ConflictGuardText.Create(facts);
+            var panel = (UIPanel)view.AddUIComponent(typeof(UIPanel));
+            assign(panel);
+            return () => {
+                panel.isVisible = true;
+                panel.BringToFront();
+                UIView.PushModal(panel, component => closed());
+            };
+        }
 
         internal static void Queue(UserMod self, bool conflict,
-            ConflictGuard.DisableResult disabled, ConflictGuardDependency.Status tm) {
+            ConflictGuard.DisableResult disabled, ConflictGuardDependency.Status tm,
+            ConflictGuard.ANCompetitorPresence other, Version? otherVersion) {
+            if (conflict) AppDomain.CurrentDomain.SetData(BlockedKey, true);
             Action create = delegate {
                 GameObject go = null;
                 try {
@@ -47,6 +88,8 @@ namespace AdaptiveRoads.LifeCycle {
                     notice.conflict_ = conflict;
                     notice.disabled_ = disabled;
                     notice.tm_ = tm;
+                    notice.other_ = other;
+                    notice.otherVersion_ = otherVersion;
                     notice.direct_ = ConflictGuard.HasDirectLoadArguments();
                     notice.deadline_ = Time.realtimeSinceStartup + 1800f;
                     SceneManager.activeSceneChanged += notice.SceneChanged;
@@ -194,13 +237,15 @@ namespace AdaptiveRoads.LifeCycle {
             if (regular_ == null || semibold_ == null) throw new InvalidOperationException("No usable UI font");
             bool inMenu = scene.name == "MainMenu" || scene.name == "Startup" ||
                 scene.name == "IntroScreen";
-            bool interrupted = inMenu && direct_ && ConflictGuard.StartupAutoLoadInterrupted;
+            bool interrupted = inMenu && ConflictGuard.AutoLoadConfirmedForNotice;
             bool unverified = inMenu && direct_ && !interrupted;
             bool editor = scene.name == "AssetEditor" ||
                 (direct_ && ConflictGuard.IsEditorDirectLoadRequested());
-            message_ = ConflictGuardText.Create(conflict_, disabled_, tm_, editor, interrupted);
+            var create = SelectFactory(out bool forward);
+            var facts = ConflictGuardText.Facts(paragraphs_, conflict_, disabled_, tm_, other_, otherVersion_,
+                editor, interrupted, forward);
             CreateAtlas(view);
-            panel_ = view.AddUIComponent(typeof(UIPanel)) as UIPanel;
+            var show = create(view, panel => panel_ = panel, () => { pushed_ = false; closing_ = true; }, facts);
             panel_.name = "ANR_ConflictGuard_Panel";
             panel_.isVisible = false;
             Paint(panel_, new Color32(58, 57, 57, 255));
@@ -212,10 +257,10 @@ namespace AdaptiveRoads.LifeCycle {
             icon_.relativePosition = new Vector3(8, 8);
             title_ = Label(header_, semibold_, 25f, Color.white);
             title_.wordWrap = false;
-            title_.text = (UserMod.GuardShortName == "ANR Alpha" ? "Remain Alpha" : "Remain") + ":";
+            title_.text = (string)facts["Title"];
             subtitle_ = Label(header_, semibold_, 21f, new Color32(248, 247, 247, 255));
             subtitle_.wordWrap = false;
-            subtitle_.text = message_.Title.Substring(UserMod.GuardShortName.Length + 3);
+            subtitle_.text = (string)facts["Subtitle"];
             frame_ = Box(panel_, new Color32(41, 41, 41, 255));
             viewport_ = Box(frame_, new Color32(52, 51, 51, 255));
             viewport_.clipChildren = true;
@@ -249,10 +294,9 @@ namespace AdaptiveRoads.LifeCycle {
             ok_.textColor = Color.white; ok_.text = "OK"; ok_.isInteractive = true;
             ok_.eventClicked += Acknowledge;
             Layout(); // All fallible resource/layout work precedes acquiring modal input.
-            panel_.isVisible = true;
-            panel_.BringToFront();
-            UIView.PushModal(panel_, component => { pushed_ = false; closing_ = true; });
+            show();
             pushed_ = true;
+            if (conflict_) AppDomain.CurrentDomain.SetData(InactiveNotice.SessionKey, true);
             if (unverified)
                 ConflictGuard.Write("Direct Load stop not confirmed; standard K39 notice shown; stopState=" +
                     ConflictGuard.AutoLoadStopState);
@@ -322,19 +366,22 @@ namespace AdaptiveRoads.LifeCycle {
             float width = Math.Min(Math.Max(720f, requiredWidth), width_ - 24f), maxHeight = height_ - 24f;
             if (width < 240f || maxHeight < 200f) throw new InvalidOperationException("UI viewport too small for readable notice");
             float titleHeight = Math.Max(25f, Measure(semibold_, 25f, title_.text, 10000f, false).y + 4f);
-            float headerHeight = Math.Max(56f, titleHeight + 16f);
+            float subtitleHeight = Math.Max(21f, Measure(semibold_, 21f, subtitle_.text, 10000f, false).y + 4f);
+            bool stacked = nameWidth + subtitleGap + subtitleWidth > width - 80f - 12f;
+            float headerHeight = stacked ? Math.Max(78f, titleHeight + subtitleHeight + 12f)
+                : Math.Max(56f, titleHeight + 16f);
             header_.size = new Vector2(width, headerHeight);
             header_.relativePosition = Vector3.zero;
-            icon_.relativePosition = new Vector3(35f, (headerHeight - 40f) / 2f);
             separator_.size = new Vector2(width, 1f);
             separator_.relativePosition = new Vector3(0f, headerHeight);
-            float subtitleHeight = Math.Max(21f, Measure(semibold_, 21f, subtitle_.text, 10000f, false).y + 4f);
-            float titleY = (headerHeight - titleHeight) / 2f + 3f;
+            float titleY = stacked ? 8f : (headerHeight - titleHeight) / 2f + 3f;
+            icon_.relativePosition = new Vector3(35f, stacked ? titleY + (titleHeight - 40f) / 2f : (headerHeight - 40f) / 2f);
             title_.relativePosition = new Vector3(80f, titleY);
-            title_.size = new Vector2(nameWidth + 1f, titleHeight);
-            subtitle_.relativePosition = new Vector3(80f + nameWidth + subtitleGap, titleY + titleHeight - subtitleHeight);
-            subtitle_.size = new Vector2(subtitleWidth + 1f, subtitleHeight);
-            title_.size = new Vector2(Math.Max(1f, width - 76f), titleHeight);
+            title_.size = new Vector2(Math.Min(nameWidth + 1f, width - 80f - 12f), titleHeight);
+            float subtitleX = stacked ? 80f : 80f + nameWidth + subtitleGap;
+            float subtitleY = stacked ? titleY + titleHeight + 4f : titleY + titleHeight - subtitleHeight;
+            subtitle_.relativePosition = new Vector3(subtitleX, subtitleY);
+            subtitle_.size = new Vector2(Math.Min(subtitleWidth + 1f, width - subtitleX - 12f), subtitleHeight);
             if (content_ != null) { content_.isVisible = false; Destroy(content_.gameObject); }
             content_ = viewport_.AddUIComponent<UIPanel>(); content_.autoSize = false;
             float contentWidth = width - 72f;
@@ -379,7 +426,7 @@ namespace AdaptiveRoads.LifeCycle {
                 semibold_.lineHeight * 16f / semibold_.size)) + 3f;
             float y = 0f;
             int paragraphIndex = 0;
-            foreach (string paragraph in message_.Paragraphs) {
+            foreach (string paragraph in paragraphs_) {
                 float x = 0f; bool bold = false;
                 foreach (string raw in paragraph.Replace("\n", " \n ").Split(' ')) {
                     if (raw == "\n") { x = 0f; y += line; continue; }

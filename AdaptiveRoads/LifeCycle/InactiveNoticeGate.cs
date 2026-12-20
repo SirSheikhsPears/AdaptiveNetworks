@@ -119,6 +119,11 @@ namespace AdaptiveRoads.LifeCycle {
                     if (unverifiedSince_ < 0f) unverifiedSince_ = Time.realtimeSinceStartup;
                     if (Time.realtimeSinceStartup - unverifiedSince_ < 1.5f) return;
                 }
+                if (ConflictGuardNotice.HasPriority) {
+                    Finish();
+                    return;
+                }
+                interrupted = ConflictGuard.AutoLoadConfirmedForNotice;
                 if (InactiveNotice.TryOpen(interrupted, self_, direct && !interrupted, own)) {
                     attempted_ = true;
                     Finish();

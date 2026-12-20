@@ -11,7 +11,7 @@ namespace AdaptiveRoads.LifeCycle {
     // information-only notice for ANR disabled before startup.
     // No Harmony, normal ANR lifecycle, plugin setters, or external UI dependencies.
     internal sealed class InactiveNotice : MonoBehaviour {
-        private const string SessionKey = "AdaptiveNetworksRemain.InactiveNotice.Shown";
+        internal const string SessionKey = "AdaptiveNetworksRemain.InactiveNotice.Shown";
         private static bool reportedFailure_;
         private bool pushed_, closing_, finishing_;
         private Scene scene_;
@@ -51,12 +51,13 @@ namespace AdaptiveRoads.LifeCycle {
                 var notice = go.AddComponent<InactiveNotice>();
                 var tm = ConflictGuardDependency.Status.Unknown;
                 var otherAN = ConflictGuard.ANCompetitorPresence.None;
+                ConflictGuard.ANMatch match = default;
                 string details = "; state=Unknown";
                 if (owner != null) {
                     try {
                         if (PluginManager.exists) {
                             var plugins = PluginManager.instance.GetPluginsInfo().ToArray();
-                            otherAN = ConflictGuard.InspectANCompetitor(plugins, owner, null, out var match);
+                            otherAN = ConflictGuard.InspectANCompetitor(plugins, owner, null, out match);
                             tm = ConflictGuardDependency.Inspect(plugins, owner, ref match);
                             details = ConflictGuard.CompetitorDetails(own, otherAN, match);
                         }
@@ -65,9 +66,11 @@ namespace AdaptiveRoads.LifeCycle {
                             ex.GetType().Name);
                     }
                 }
-                notice.Open(view, directLoadInterrupted, directLoadUnverified, tm, otherAN, details);
+                notice.Open(view, directLoadInterrupted, directLoadUnverified, tm, otherAN, match.Version, details);
                 if (!notice.pushed_) throw new InvalidOperationException("Inactive modal not acquired");
                 AppDomain.CurrentDomain.SetData(SessionKey, true);
+                if (otherAN != ConflictGuard.ANCompetitorPresence.None)
+                    AppDomain.CurrentDomain.SetData("AdaptiveNetworksRemain.ConflictGuard.NoticeClaimed", true);
                 return true;
             } catch (Exception ex) {
                 if (!reportedFailure_) {
@@ -79,24 +82,13 @@ namespace AdaptiveRoads.LifeCycle {
             }
         }
 
-        private void Open(UIView view, bool directLoadInterrupted,
-            bool directLoadUnverified, ConflictGuardDependency.Status tm,
-            ConflictGuard.ANCompetitorPresence otherAN, string details) {
-            view_ = view;
-            scene_ = SceneManager.GetActiveScene();
-            regular_ = FindFont("OpenSans-Regular", view.defaultFont);
-            semibold_ = FindFont("OpenSans-Semibold", view.defaultFont);
-            if (regular_ == null || semibold_ == null)
-                throw new InvalidOperationException("No usable UI font");
-
-            string fullName = UserMod.GuardFullName;
+        internal static string CreateText(List<string> paragraphs_, ConflictGuardDependency.Status tm,
+            bool assetEditorRequested, bool directLoadInterrupted, string? reporter, string? competitor) {
+            string fullName = reporter ?? UserMod.GuardFullName;
             paragraphs_.Add("{" + fullName + "} is OFF in Content Manager." +
                 (directLoadInterrupted ? "\n" + ConflictGuardText.AutoLoadStoppedLine : ""));
-            if (tm != ConflictGuardDependency.Status.Unknown || otherAN != ConflictGuard.ANCompetitorPresence.None) {
-                if (otherAN == ConflictGuard.ANCompetitorPresence.Enabled)
-                    paragraphs_.Add("Another version of Adaptive Networks is ON.");
-                else if (otherAN == ConflictGuard.ANCompetitorPresence.IncludedDisabled)
-                    paragraphs_.Add("Another version of Adaptive Networks is included in Content Manager, but OFF.");
+            if (tm != ConflictGuardDependency.Status.Unknown || competitor != null) {
+                if (competitor != null) paragraphs_.Add(competitor);
                 if (tm == ConflictGuardDependency.Status.Disabled)
                     paragraphs_.Add("{TM:PE is disabled.} Turn it ON in Content Manager.");
                 else if (tm == ConflictGuardDependency.Status.NotDetected)
@@ -104,18 +96,37 @@ namespace AdaptiveRoads.LifeCycle {
                 else if (tm != ConflictGuardDependency.Status.Active)
                     paragraphs_.Add("TM:PE status could not be verified. Check your subscription and Content Manager settings.");
             }
-            paragraphs_.Add(otherAN == ConflictGuard.ANCompetitorPresence.None
+            paragraphs_.Add(competitor == null
                 ? "Turn {" + fullName + "} ON in Content Manager."
                 : ConflictGuardText.ConflictAction);
             paragraphs_.Add("{Quit to desktop, then restart the game.}");
-            bool assetEditorRequested = ConflictGuard.IsEditorDirectLoadRequested();
 
             paragraphs_.Add(assetEditorRequested
                 ? "{Do not save your session!}"
                 : "{Do not save your city now!}");
+            return tm == ConflictGuardDependency.Status.Disabled
+                ? "Not Enabled | TM:PE Disabled"
+                : tm == ConflictGuardDependency.Status.NotDetected
+                    ? "Not Enabled | TM:PE Not Found"
+                    : "Not Enabled";
+        }
 
+        private void Open(UIView view, bool directLoadInterrupted,
+            bool directLoadUnverified, ConflictGuardDependency.Status tm,
+            ConflictGuard.ANCompetitorPresence otherAN, Version? otherVersion, string details) {
+            view_ = view;
+            scene_ = SceneManager.GetActiveScene();
+            regular_ = FindFont("OpenSans-Regular", view.defaultFont);
+            semibold_ = FindFont("OpenSans-Semibold", view.defaultFont);
+            if (regular_ == null || semibold_ == null)
+                throw new InvalidOperationException("No usable UI font");
+
+            var create = ConflictGuardNotice.SelectFactory(out bool forward);
+            var facts = ConflictGuardText.Facts(paragraphs_, null, ConflictGuard.DisableResult.NotAttempted,
+                tm, otherAN, otherVersion,
+                ConflictGuard.IsEditorDirectLoadRequested(), directLoadInterrupted, forward);
             CreateAtlas(view);
-            panel_ = (UIPanel)view.AddUIComponent(typeof(UIPanel));
+            var show = create(view, panel => panel_ = panel, () => { pushed_ = false; closing_ = true; }, facts);
             panel_.name = "ANR_InactiveNotice_Panel";
             panel_.isVisible = false;
             Paint(panel_, new Color32(58, 57, 57, 255));
@@ -129,13 +140,9 @@ namespace AdaptiveRoads.LifeCycle {
             icon_.size = new Vector2(40f, 40f);
             icon_.relativePosition = new Vector3(8f, 8f);
             name_ = Label(header_, semibold_, 25f, new Color32(255, 255, 255, 255));
-            name_.text = (UserMod.GuardShortName == "ANR Alpha" ? "Remain Alpha" : "Remain") + ":";
+            name_.text = (string)facts["Title"];
             subtitle_ = Label(header_, semibold_, 21f, new Color32(248, 247, 247, 255));
-            subtitle_.text = tm == ConflictGuardDependency.Status.Disabled
-                ? "Not Enabled | TM:PE Disabled"
-                : tm == ConflictGuardDependency.Status.NotDetected
-                    ? "Not Enabled | TM:PE Not Found"
-                    : "Not Enabled";
+            subtitle_.text = (string)facts["Subtitle"];
             frame_ = Box(panel_, new Color32(41, 41, 41, 255));
             viewport_ = Box(frame_, new Color32(52, 51, 51, 255));
             viewport_.clipChildren = true;
@@ -181,9 +188,7 @@ namespace AdaptiveRoads.LifeCycle {
                 || UIView.HasModalInput() || UIView.GetModalComponent() != null)
                 throw new InvalidOperationException("Main Menu is no longer available");
 
-            panel_.isVisible = true;
-            panel_.BringToFront();
-            UIView.PushModal(panel_, component => { pushed_ = false; closing_ = true; });
+            show();
             pushed_ = true;
             SceneManager.activeSceneChanged += SceneChanged;
             if (directLoadUnverified)

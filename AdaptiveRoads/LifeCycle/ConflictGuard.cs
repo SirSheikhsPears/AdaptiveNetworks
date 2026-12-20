@@ -1,5 +1,6 @@
 namespace AdaptiveRoads.LifeCycle {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Reflection;
     using System.Runtime.CompilerServices;
@@ -56,7 +57,8 @@ namespace AdaptiveRoads.LifeCycle {
             if (conflict) DisableOwn(own); // Set Blocked before synchronous OnDisabled.
 
             if (conflict || ConflictGuardDependency.IsWarning(DependencyStatus)) {
-                try { ConflictGuardNotice.Queue(self, conflict, DisableOutcome, DependencyStatus); }
+                try { ConflictGuardNotice.Queue(self, conflict, DisableOutcome, DependencyStatus,
+                    CurrentANCompetitor, match.Version); }
                 catch (Exception ex) { Write("notice unavailable; log-only: " + ex.GetType().Name); }
             }
             if (!CanRun) return;
@@ -114,6 +116,12 @@ namespace AdaptiveRoads.LifeCycle {
         }
         internal static StartupAutoLoadResult AutoLoadStopActions { get; private set; }
         private static MainMenu autoStopMenu_;
+        private const string ConfirmedMenuKey = "AdaptiveNetworksRemain.ConflictGuard.AutoLoadConfirmedMenu";
+        private static MainMenu noticeMenu_;
+        internal static bool AutoLoadConfirmedForNotice =>
+            noticeMenu_ != null &&
+            AppDomain.CurrentDomain.GetData(ConfirmedMenuKey) is KeyValuePair<MainMenu, HashSet<Type>> shared &&
+            ReferenceEquals(shared.Key, noticeMenu_) && shared.Value.Count != 0;
 
         internal static bool HasDirectLoadArguments() {
             if (HasSkyveAutoLoadArgument()) return true;
@@ -196,12 +204,16 @@ namespace AdaptiveRoads.LifeCycle {
             UserMod candidate, bool mainMenuSceneLoaded) {
             StartupAutoLoadResult actions = StartupAutoLoadResult.None;
             bool inspected = false, nativeStopped = false, skyveStopped = false;
+            var previousMenu = autoStopMenu_;
+            bool wasConfirmed = StartupAutoLoadInterrupted;
+            noticeMenu_ = null;
             try {
                 string scene = UnityEngine.SceneManagement.SceneManager
                     .GetActiveScene().name;
                 if (scene == "Game" || scene == "AssetEditor") return actions;
                 MainMenu menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
                 if (menu == null || !menu.gameObject.activeInHierarchy) return actions;
+                noticeMenu_ = menu;
                 if (GetStartupAutoLoadReason(candidate) == StartupAutoLoadReason.None) return actions;
                 bool skyveArgs = HasSkyveAutoLoadArgument();
                 bool nativePending = menu.IsInvoking("AutoContinue");
@@ -274,6 +286,16 @@ namespace AdaptiveRoads.LifeCycle {
                     if (actions != StartupAutoLoadResult.None)
                         Write("AutoLoad actions=" + actions + "; accumulated=" +
                             AutoLoadStopActions + "; stopState=" + autoStopState_);
+                }
+                if (!ReferenceEquals(previousMenu, autoStopMenu_) || wasConfirmed != StartupAutoLoadInterrupted) {
+                    var domain = AppDomain.CurrentDomain;
+                    if (!(domain.GetData(ConfirmedMenuKey) is KeyValuePair<MainMenu, HashSet<Type>> shared) ||
+                        !ReferenceEquals(shared.Key, autoStopMenu_)) {
+                        shared = new KeyValuePair<MainMenu, HashSet<Type>>(autoStopMenu_, new HashSet<Type>());
+                        domain.SetData(ConfirmedMenuKey, shared);
+                    }
+                    if (StartupAutoLoadInterrupted) shared.Value.Add(typeof(ConflictGuard));
+                    else shared.Value.Remove(typeof(ConflictGuard));
                 }
             }
             return actions;
