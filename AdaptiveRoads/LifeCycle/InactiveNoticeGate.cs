@@ -1,6 +1,7 @@
 
 namespace AdaptiveRoads.LifeCycle {
     using System;
+    using System.Linq;
     using ColossalFramework.Plugins;
     using ColossalFramework.UI;
     using UnityEngine;
@@ -8,6 +9,10 @@ namespace AdaptiveRoads.LifeCycle {
 
     internal sealed class InactiveNoticeGate : MonoBehaviour {
         private UserMod self_;
+        private PluginManager.PluginInfo? own_;
+        private ConflictGuardDependency.Status tm_ = ConflictGuardDependency.Status.Unknown;
+        private string? competitor_;
+        private string details_ = "; state=Unknown";
         private float deadline_;
         private float readySince_;
         private bool attempted_;
@@ -50,6 +55,32 @@ namespace AdaptiveRoads.LifeCycle {
                     return;
                 }
 
+                // Check for a blocked peer before leaving for Game or AssetEditor.
+                bool firstRead = own_ == null;
+                if (firstRead && ConflictGuard.TryReadOwnState(self_, out bool isEnabled, out var own)) {
+                    if (isEnabled) { Finish(); return; }
+                    own_ = own;
+                    if (!ConflictGuardNotice.CanShow) return;
+                    ConflictGuard.ANMatch match = default;
+                    try {
+                        var plugins = PluginManager.instance.GetPluginsInfo().ToArray();
+                        var other = ConflictGuard.InspectANCompetitor(plugins, self_, own, out match);
+                        tm_ = ConflictGuardDependency.Inspect(plugins, self_, ref match);
+                        competitor_ = ConflictGuardText.Competitor(other, match.Version);
+                        details_ = ConflictGuard.CompetitorDetails(own, other, match);
+                    } catch (Exception ex) {
+                        Debug.LogWarning("[ANRCG] InactiveNotice Read-only catalog status unavailable: " +
+                            ex.GetType().Name);
+                    }
+                    var reporter = ConflictGuard.BlockedReporter(match, out var disabled);
+                    if (reporter != null) {
+                        ConflictGuard.Write("other decision=Blocked; reporter=" + reporter + "; disable=" + disabled + details_);
+                        ConflictGuardNotice.Queue(self_, true, disabled, tm_, competitor_, reporter);
+                        Finish();
+                        return;
+                    }
+                }
+
                 string scene = SceneManager.GetActiveScene().name;
 
                 if (scene == "Game" || scene == "AssetEditor") {
@@ -57,7 +88,7 @@ namespace AdaptiveRoads.LifeCycle {
                     return;
                 }
 
-                if (scene != "IntroScreen" && scene != "Startup") {
+                if (own_ == null || (scene != "IntroScreen" && scene != "Startup")) {
                     readySince_ = 0f;
                     return;
                 }
@@ -92,15 +123,18 @@ namespace AdaptiveRoads.LifeCycle {
                     }
                 }
 
-                bool isEnabled;
-                if (!TryReadOwnState(out isEnabled, out var own)) {
-                    readySince_ = 0f;
-                    return;
-                }
-
-                if (isEnabled) {
-                    Finish();
-                    return;
+                // Keep the menu retry without a second gate lookup on the first frame.
+                if (!firstRead) {
+                    bool found = ConflictGuard.TryReadOwnState(self_, out isEnabled, out own);
+                    if (found && isEnabled) { Finish(); return; }
+                    if (!found || !ReferenceEquals(own, own_)) {
+                        own_ = null;
+                        tm_ = ConflictGuardDependency.Status.Unknown;
+                        competitor_ = null;
+                        details_ = "; state=Unknown";
+                        readySince_ = 0f;
+                        return;
+                    }
                 }
 
                 if (readySince_ == 0f) {
@@ -119,12 +153,9 @@ namespace AdaptiveRoads.LifeCycle {
                     if (unverifiedSince_ < 0f) unverifiedSince_ = Time.realtimeSinceStartup;
                     if (Time.realtimeSinceStartup - unverifiedSince_ < 1.5f) return;
                 }
-                if (ConflictGuardNotice.HasPriority) {
-                    Finish();
-                    return;
-                }
                 interrupted = ConflictGuard.AutoLoadConfirmedForNotice;
-                if (InactiveNotice.TryOpen(interrupted, self_, direct && !interrupted, own)) {
+                if (!ConflictGuardNotice.CanShow ||
+                    InactiveNotice.TryOpen(interrupted, direct && !interrupted, tm_, competitor_, details_)) {
                     attempted_ = true;
                     Finish();
                 } else {
@@ -136,33 +167,6 @@ namespace AdaptiveRoads.LifeCycle {
                     ex.GetType().Name);
                 Finish();
             }
-        }
-
-        private bool TryReadOwnState(out bool isEnabled, out PluginManager.PluginInfo? own) {
-            own = null;
-            isEnabled = false;
-            if (!PluginManager.exists) return false;
-
-            int matches = 0;
-
-            foreach (var plugin in
-                PluginManager.instance.GetPluginsInfo()) {
-
-                if (plugin == null || !plugin.instanceCreated)
-                    continue;
-
-                if (!plugin.ContainsAssembly(typeof(UserMod).Assembly))
-                    continue;
-
-                if (!ReferenceEquals(plugin.userModInstance, self_))
-                    continue;
-
-                matches++;
-                own = plugin;
-                isEnabled = plugin.isEnabled;
-            }
-
-            return matches == 1;
         }
 
         private void Finish() {

@@ -14,6 +14,7 @@ namespace AdaptiveRoads.LifeCycle {
 
             try {
                 ConflictGuardNotice.Register();
+
                 var dispatcher = ThreadHelper.dispatcher;
                 UnityEngine.Debug.Log("[ANRCG] InactiveNotice Bootstrap dispatcher=" +
                     (dispatcher == null ? "NULL" : "READY") +
