@@ -9,9 +9,14 @@ namespace AdaptiveRoads.LifeCycle {
     using UnityEngine.SceneManagement;
 
     // UI delivery only: no plugin/API scans. One attempt to create the panel; no reopening.
-    internal sealed class ConflictGuardNotice : MonoBehaviour {
+    internal sealed class ConflictGuardNotice : GuardNoticePanel {
         private const string SessionKey = "AdaptiveNetworksRemain.ConflictGuard.NoticeClaimed";
-        private bool conflict_, direct_, opened_, pushed_, closing_, finishing_, syncingScrolls_;
+        private const string OwnerKey = SessionKey + ".Owner";
+        internal static bool Shown;
+        internal static bool CanShow => !Shown &&
+            ReferenceEquals(AppDomain.CurrentDomain.GetData(OwnerKey), typeof(ConflictGuardNotice));
+        private string? competitor_, reporter_;
+        private bool conflict_, direct_, opened_, pushed_, closing_, finishing_;
         private UserMod owner_;
         private float unverifiedSince_ = -1f;
         private ConflictGuard.DisableResult disabled_;
@@ -20,26 +25,31 @@ namespace AdaptiveRoads.LifeCycle {
         private bool editorEndOfFramePending_;
         private float deadline_;
         private Scene scene_;
-        private int width_, height_;
         private UIView view_;
-        private UIPanel panel_, header_, separator_, frame_, viewport_, content_, leftTrack_, leftThumb_;
-        private UIButton ok_;
-        private UILabel title_, subtitle_;
-        private UISprite icon_;
-        private UIScrollbar scroll_, leftScroll_;
-        private UIFont regular_, semibold_;
-        private UITextureAtlas atlas_;
         private Texture2D iconTexture_, whiteTexture_, atlasTexture_;
         private Material material_;
         private ConflictGuardText.Message message_;
 
+        internal static void Register() {
+            var domain = AppDomain.CurrentDomain;
+            lock (domain) {
+                var owner = domain.GetData(OwnerKey) as Type;
+                if (owner == null || UserMod.ModVersion.CompareTo(owner.Assembly.GetName().Version) > 0)
+                    domain.SetData(OwnerKey, typeof(ConflictGuardNotice));
+                if (owner != null) return;
+                // Only legacy notices use these flags. Reserve both before OnEnabled.
+                domain.SetData(SessionKey, true);
+                domain.SetData(InactiveNotice.SessionKey, true);
+            }
+        }
+
         internal static void Queue(UserMod self, bool conflict,
-            ConflictGuard.DisableResult disabled, ConflictGuardDependency.Status tm) {
+            ConflictGuard.DisableResult disabled, ConflictGuardDependency.Status tm,
+            string? competitor, string? reporter = null) {
             Action create = delegate {
                 GameObject go = null;
                 try {
-                    if (Equals(AppDomain.CurrentDomain.GetData(SessionKey), true)) return;
-                    AppDomain.CurrentDomain.SetData(SessionKey, true);
+                    if (!CanShow) return;
                     go = new GameObject("ANR ConflictGuard Notice");
                     UnityEngine.Object.DontDestroyOnLoad(go);
                     var notice = go.AddComponent<ConflictGuardNotice>();
@@ -47,6 +57,8 @@ namespace AdaptiveRoads.LifeCycle {
                     notice.conflict_ = conflict;
                     notice.disabled_ = disabled;
                     notice.tm_ = tm;
+                    notice.competitor_ = competitor;
+                    notice.reporter_ = reporter;
                     notice.direct_ = ConflictGuard.HasDirectLoadArguments();
                     notice.deadline_ = Time.realtimeSinceStartup + 1800f;
                     SceneManager.activeSceneChanged += notice.SceneChanged;
@@ -82,7 +94,7 @@ namespace AdaptiveRoads.LifeCycle {
 
         private void TryCancelDirectLoad(bool mainMenuSceneLoaded) {
             if (closing_ || owner_ == null) return;
-            var result = ConflictGuard.TryCancelStartupAutoLoad(owner_, mainMenuSceneLoaded);
+            var result = ConflictGuard.TryCancelStartupAutoLoad(owner_, mainMenuSceneLoaded, reporter_ != null);
             if (result != ConflictGuard.StartupAutoLoadResult.None ||
                 ConflictGuard.AutoLoadStopState != ConflictGuard.StartupAutoLoadStopState.None)
                 direct_ = true; // Includes a pending native AutoContinue without CLI args.
@@ -172,6 +184,7 @@ namespace AdaptiveRoads.LifeCycle {
 
                 UIComponent modal = UIView.GetModalComponent();
                 if (UIView.HasModalInput() && !(scene.name == "AssetEditor" && IsAssetSelection(modal))) return;
+                if (!CanShow) { closing_ = true; TryFinish(); return; }
                 Open(view, scene);
             } catch (Exception ex) {
                 ConflictGuard.Write("notice failure; no retry: " + ex.ToString());
@@ -194,65 +207,21 @@ namespace AdaptiveRoads.LifeCycle {
             if (regular_ == null || semibold_ == null) throw new InvalidOperationException("No usable UI font");
             bool inMenu = scene.name == "MainMenu" || scene.name == "Startup" ||
                 scene.name == "IntroScreen";
-            bool interrupted = inMenu && direct_ && ConflictGuard.StartupAutoLoadInterrupted;
+            bool interrupted = inMenu && ConflictGuard.AutoLoadConfirmedForNotice;
             bool unverified = inMenu && direct_ && !interrupted;
             bool editor = scene.name == "AssetEditor" ||
                 (direct_ && ConflictGuard.IsEditorDirectLoadRequested());
-            message_ = ConflictGuardText.Create(conflict_, disabled_, tm_, editor, interrupted);
+            message_ = ConflictGuardText.Create(conflict_, disabled_, tm_, editor, interrupted, competitor_, reporter_);
             CreateAtlas(view);
             panel_ = view.AddUIComponent(typeof(UIPanel)) as UIPanel;
             panel_.name = "ANR_ConflictGuard_Panel";
-            panel_.isVisible = false;
-            Paint(panel_, new Color32(58, 57, 57, 255));
-            panel_.isInteractive = true;
-            header_ = Box(panel_, new Color32(41, 41, 41, 255));
-            separator_ = Box(panel_, new Color32(119, 119, 119, 255));
-            icon_ = header_.AddUIComponent<UISprite>();
-            icon_.atlas = atlas_; icon_.spriteName = "ANRIcon"; icon_.size = new Vector2(40, 40);
-            icon_.relativePosition = new Vector3(8, 8);
-            title_ = Label(header_, semibold_, 25f, Color.white);
-            title_.wordWrap = false;
-            title_.text = (UserMod.GuardShortName == "ANR Alpha" ? "Remain Alpha" : "Remain") + ":";
-            subtitle_ = Label(header_, semibold_, 21f, new Color32(248, 247, 247, 255));
-            subtitle_.wordWrap = false;
-            subtitle_.text = message_.Title.Substring(UserMod.GuardShortName.Length + 3);
-            frame_ = Box(panel_, new Color32(41, 41, 41, 255));
-            viewport_ = Box(frame_, new Color32(52, 51, 51, 255));
-            viewport_.clipChildren = true;
-            viewport_.eventMouseWheel += Wheel;
-            scroll_ = frame_.AddUIComponent<UIScrollbar>();
-            scroll_.orientation = UIOrientation.Vertical;
-            scroll_.autoHide = false; scroll_.autoDisableButtons = false;
-            scroll_.incrementAmount = 24f;
-            scroll_.trackObject = Box(scroll_, new Color32(41, 41, 41, 255));
-            scroll_.thumbObject = Box(scroll_.trackObject, new Color32(41, 41, 41, 255));
-            leftScroll_ = frame_.AddUIComponent<UIScrollbar>();
-            leftScroll_.orientation = UIOrientation.Vertical;
-            leftScroll_.autoHide = false;
-            leftScroll_.autoDisableButtons = false;
-            leftScroll_.incrementAmount = 24f;
-            leftTrack_ = Box(leftScroll_, new Color32(41, 41, 41, 255));
-            leftScroll_.trackObject = leftTrack_;
-            leftThumb_ = Box(leftTrack_, new Color32(41, 41, 41, 255));
-            leftScroll_.thumbObject = leftThumb_;
-            scroll_.eventValueChanged += Scrolled;
-            leftScroll_.eventValueChanged += Scrolled;
-            var buttonBorder = Box(panel_, new Color32(58, 57, 57, 255));
-            buttonBorder.name = "OK border";
-            ok_ = buttonBorder.AddUIComponent<UIButton>();
-            ok_.atlas = atlas_; ok_.normalBgSprite = ok_.hoveredBgSprite = ok_.pressedBgSprite = "White";
-            ok_.color = new Color32(52, 51, 51, 255);
-            ok_.hoveredColor = new Color32(72, 71, 71, 255);
-            ok_.pressedColor = new Color32(41, 41, 41, 255);
-            ok_.focusedColor = new Color32(52, 51, 51, 255);
-            ok_.font = semibold_; ok_.textScale = 16f / semibold_.size;
-            ok_.textColor = Color.white; ok_.text = "OK"; ok_.isInteractive = true;
+            CreateControls(message_.Title);
             ok_.eventClicked += Acknowledge;
             Layout(); // All fallible resource/layout work precedes acquiring modal input.
             panel_.isVisible = true;
             panel_.BringToFront();
             UIView.PushModal(panel_, component => { pushed_ = false; closing_ = true; });
-            pushed_ = true;
+            Shown = pushed_ = true;
             if (unverified)
                 ConflictGuard.Write("Direct Load stop not confirmed; standard K39 notice shown; stopState=" +
                     ConflictGuard.AutoLoadStopState);
@@ -290,29 +259,6 @@ namespace AdaptiveRoads.LifeCycle {
             atlas_.material.mainTexture.filterMode = FilterMode.Point;
         }
 
-        private void Paint(UIPanel panel, Color32 color) {
-            panel.atlas = atlas_; panel.backgroundSprite = "White"; panel.color = color;
-        }
-        private UIPanel Box(UIComponent parent, Color32 color) {
-            var box = parent.AddUIComponent<UIPanel>(); Paint(box, color); return box;
-        }
-        private static UILabel Label(UIComponent parent, UIFont font, float points, Color32 color) {
-            var label = parent.AddUIComponent<UILabel>();
-            label.font = font; label.textScale = points / font.size;
-            label.autoSize = false; label.autoHeight = false; label.wordWrap = false;
-            label.processMarkup = false; label.textColor = color; label.padding = new RectOffset();
-            return label;
-        }
-        private static Vector2 Measure(UIFont font, float points, string text, float width, bool wrap) {
-            var renderer = font.ObtainRenderer();
-            try {
-                renderer.textScale = points / font.size; renderer.pixelRatio = 1f;
-                renderer.processMarkup = false; renderer.multiLine = true; renderer.wordWrap = wrap;
-                renderer.maxSize = new Vector2(width, 10000f);
-                return renderer.MeasureString(text);
-            } finally { renderer.Dispose(); }
-        }
-
         private void Layout() {
             width_ = view_.fixedWidth; height_ = view_.fixedHeight;
             float nameWidth = Measure(semibold_, 25f, title_.text, 10000f, false).x;
@@ -322,59 +268,26 @@ namespace AdaptiveRoads.LifeCycle {
             float width = Math.Min(Math.Max(720f, requiredWidth), width_ - 24f), maxHeight = height_ - 24f;
             if (width < 240f || maxHeight < 200f) throw new InvalidOperationException("UI viewport too small for readable notice");
             float titleHeight = Math.Max(25f, Measure(semibold_, 25f, title_.text, 10000f, false).y + 4f);
-            float headerHeight = Math.Max(56f, titleHeight + 16f);
+            float subtitleHeight = Math.Max(21f, Measure(semibold_, 21f, subtitle_.text, 10000f, false).y + 4f);
+            bool stacked = nameWidth + subtitleGap + subtitleWidth > width - 80f - 12f;
+            float headerHeight = stacked ? Math.Max(78f, titleHeight + subtitleHeight + 12f)
+                : Math.Max(56f, titleHeight + 16f);
             header_.size = new Vector2(width, headerHeight);
             header_.relativePosition = Vector3.zero;
-            icon_.relativePosition = new Vector3(35f, (headerHeight - 40f) / 2f);
             separator_.size = new Vector2(width, 1f);
             separator_.relativePosition = new Vector3(0f, headerHeight);
-            float subtitleHeight = Math.Max(21f, Measure(semibold_, 21f, subtitle_.text, 10000f, false).y + 4f);
-            float titleY = (headerHeight - titleHeight) / 2f + 3f;
+            float titleY = stacked ? 8f : (headerHeight - titleHeight) / 2f + 3f;
+            icon_.relativePosition = new Vector3(35f, stacked ? titleY + (titleHeight - 40f) / 2f : (headerHeight - 40f) / 2f);
             title_.relativePosition = new Vector3(80f, titleY);
-            title_.size = new Vector2(nameWidth + 1f, titleHeight);
-            subtitle_.relativePosition = new Vector3(80f + nameWidth + subtitleGap, titleY + titleHeight - subtitleHeight);
-            subtitle_.size = new Vector2(subtitleWidth + 1f, subtitleHeight);
-            title_.size = new Vector2(Math.Max(1f, width - 76f), titleHeight);
-            if (content_ != null) { content_.isVisible = false; Destroy(content_.gameObject); }
-            content_ = viewport_.AddUIComponent<UIPanel>(); content_.autoSize = false;
-            float contentWidth = width - 72f;
-            float contentHeight = Flow(content_, contentWidth);
-            float bodyHeight = Math.Min(contentHeight + 24f, maxHeight - headerHeight - 80f);
-            if (bodyHeight < 48f) throw new InvalidOperationException("Insufficient room for notice text");
-            panel_.size = new Vector2(width, headerHeight + bodyHeight + 80f);
-            panel_.relativePosition = new Vector3((width_ - width) / 2f, (height_ - panel_.height) / 2f);
-            frame_.relativePosition = new Vector3(16, headerHeight + 12f);
-            frame_.size = new Vector2(width - 32f, bodyHeight);
-            viewport_.relativePosition = new Vector3(13f, 1f);
-            viewport_.size = new Vector2(frame_.width - 26f, bodyHeight - 2f);
-            content_.size = new Vector2(contentWidth, contentHeight + 24f);
-            content_.relativePosition = new Vector3(12, 12);
-            scroll_.relativePosition = new Vector3(frame_.width - 13f, 1);
-            scroll_.size = new Vector2(12, bodyHeight - 2f);
-            scroll_.trackObject.size = scroll_.size;
-            scroll_.thumbObject.width = 12f;
-            scroll_.minValue = 0f; scroll_.maxValue = contentHeight + 24f;
-            scroll_.scrollSize = viewport_.height; scroll_.value = 0f;
-            bool needsScroll = contentHeight + 24f > viewport_.height;
-            scroll_.isVisible = true;
-            scroll_.isInteractive = needsScroll;
-            leftScroll_.relativePosition = new Vector3(1f, 1f);
-            leftScroll_.size = new Vector2(12f, bodyHeight - 2f);
-            leftTrack_.relativePosition = Vector3.zero;
-            leftTrack_.size = leftScroll_.size;
-            leftThumb_.width = 12f;
-            leftScroll_.minValue = scroll_.minValue;
-            leftScroll_.maxValue = scroll_.maxValue;
-            leftScroll_.scrollSize = scroll_.scrollSize;
-            leftScroll_.value = scroll_.value;
-            leftScroll_.isVisible = scroll_.isVisible;
-            leftScroll_.isInteractive = scroll_.isInteractive;
-            ok_.parent.size = new Vector2(122, 42);
-            ok_.parent.relativePosition = new Vector3((width - 122f) / 2f, panel_.height - 54f);
-            ok_.relativePosition = new Vector3(1, 1); ok_.size = new Vector2(120, 40);
+            title_.size = new Vector2(Math.Min(nameWidth + 1f, width - 80f - 12f), titleHeight);
+            float subtitleX = stacked ? 80f : 80f + nameWidth + subtitleGap;
+            float subtitleY = stacked ? titleY + titleHeight + 4f : titleY + titleHeight - subtitleHeight;
+            subtitle_.relativePosition = new Vector3(subtitleX, subtitleY);
+            subtitle_.size = new Vector2(Math.Min(subtitleWidth + 1f, width - subtitleX - 12f), subtitleHeight);
+            LayoutBody(width, maxHeight, headerHeight, "Insufficient room for notice text");
         }
 
-        private float Flow(UIPanel container, float width) {
+        protected override float Flow(UIPanel container, float width) {
             float line = (float)Math.Ceiling(Math.Max(regular_.lineHeight * 16f / regular_.size,
                 semibold_.lineHeight * 16f / semibold_.size)) + 3f;
             float y = 0f;
@@ -413,31 +326,6 @@ namespace AdaptiveRoads.LifeCycle {
             return Math.Max(line, y - 12f);
         }
 
-        private void Scrolled(UIComponent component, float value) {
-            if (syncingScrolls_) return;
-            if (!ReferenceEquals(component, scroll_) &&
-                !ReferenceEquals(component, leftScroll_)) return;
-
-            syncingScrolls_ = true;
-            try {
-                if (ReferenceEquals(component, leftScroll_)) {
-                    if (scroll_ != null && scroll_.value != value)
-                        scroll_.value = value;
-                } else {
-                    if (leftScroll_ != null && leftScroll_.value != value)
-                        leftScroll_.value = value;
-                }
-
-                if (content_ != null)
-                    content_.relativePosition = new Vector3(12f, 12f - value);
-            } finally {
-                syncingScrolls_ = false;
-            }
-        }
-
-        private void Wheel(UIComponent component, UIMouseEventParameter p) {
-            if (scroll_ != null && scroll_.isVisible && scroll_.isInteractive) { scroll_.value -= p.wheelDelta * 24f; p.Use(); }
-        }
         private void Acknowledge(UIComponent component, UIMouseEventParameter p) {
             if (!pushed_ || !ReferenceEquals(UIView.GetModalComponent(), panel_)) return;
             ConflictGuard.Write("notice acknowledged by OK; decision unchanged");
@@ -481,6 +369,157 @@ namespace AdaptiveRoads.LifeCycle {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             // Normal destruction is exclusively through TryFinish after releasing our entry.
             if (!finishing_) { closing_ = true; TryFinish(); }
+        }
+    }
+
+    // Only the drawing code is shared. Each notice owns its controls and modal lifetime.
+    internal abstract class GuardNoticePanel : MonoBehaviour {
+        protected int width_, height_;
+        protected UIPanel panel_, header_, separator_, viewport_;
+        protected UIButton ok_;
+        protected UILabel title_, subtitle_;
+        protected UISprite icon_;
+        protected UIScrollbar scroll_, leftScroll_;
+        protected UIFont regular_, semibold_;
+        protected UITextureAtlas atlas_;
+        private UIPanel frame_, content_, leftTrack_, leftThumb_;
+        private bool syncingScrolls_;
+
+        protected void CreateControls(string subtitle) {
+            panel_.isVisible = false;
+            Paint(panel_, new Color32(58, 57, 57, 255));
+            panel_.isInteractive = true;
+            header_ = Box(panel_, new Color32(41, 41, 41, 255));
+            separator_ = Box(panel_, new Color32(119, 119, 119, 255));
+            icon_ = header_.AddUIComponent<UISprite>();
+            icon_.atlas = atlas_; icon_.spriteName = "ANRIcon"; icon_.size = new Vector2(40, 40);
+            icon_.relativePosition = new Vector3(8, 8);
+            title_ = Label(header_, semibold_, 25f, Color.white);
+            title_.text = ConflictGuardText.Header;
+            subtitle_ = Label(header_, semibold_, 21f, new Color32(248, 247, 247, 255));
+            subtitle_.text = subtitle;
+            frame_ = Box(panel_, new Color32(41, 41, 41, 255));
+            viewport_ = Box(frame_, new Color32(52, 51, 51, 255));
+            viewport_.clipChildren = true;
+            viewport_.eventMouseWheel += Wheel;
+            scroll_ = frame_.AddUIComponent<UIScrollbar>();
+            scroll_.orientation = UIOrientation.Vertical;
+            scroll_.autoHide = false; scroll_.autoDisableButtons = false;
+            scroll_.incrementAmount = 24f;
+            scroll_.trackObject = Box(scroll_, new Color32(41, 41, 41, 255));
+            scroll_.thumbObject = Box(scroll_.trackObject, new Color32(41, 41, 41, 255));
+            leftScroll_ = frame_.AddUIComponent<UIScrollbar>();
+            leftScroll_.orientation = UIOrientation.Vertical;
+            leftScroll_.autoHide = false;
+            leftScroll_.autoDisableButtons = false;
+            leftScroll_.incrementAmount = 24f;
+            leftTrack_ = Box(leftScroll_, new Color32(41, 41, 41, 255));
+            leftScroll_.trackObject = leftTrack_;
+            leftThumb_ = Box(leftTrack_, new Color32(41, 41, 41, 255));
+            leftScroll_.thumbObject = leftThumb_;
+            scroll_.eventValueChanged += Scrolled;
+            leftScroll_.eventValueChanged += Scrolled;
+            var buttonBorder = Box(panel_, new Color32(58, 57, 57, 255));
+            buttonBorder.name = "OK border";
+            ok_ = buttonBorder.AddUIComponent<UIButton>();
+            ok_.atlas = atlas_; ok_.normalBgSprite = ok_.hoveredBgSprite = ok_.pressedBgSprite = "White";
+            ok_.color = new Color32(52, 51, 51, 255);
+            ok_.hoveredColor = new Color32(72, 71, 71, 255);
+            ok_.pressedColor = new Color32(41, 41, 41, 255);
+            ok_.focusedColor = new Color32(52, 51, 51, 255);
+            ok_.font = semibold_; ok_.textScale = 16f / semibold_.size;
+            ok_.textColor = Color.white; ok_.text = "OK"; ok_.isInteractive = true;
+        }
+
+        private void Paint(UIPanel panel, Color32 color) {
+            panel.atlas = atlas_; panel.backgroundSprite = "White"; panel.color = color;
+        }
+        private UIPanel Box(UIComponent parent, Color32 color) {
+            var box = parent.AddUIComponent<UIPanel>(); Paint(box, color); return box;
+        }
+        protected static UILabel Label(UIComponent parent, UIFont font, float points, Color32 color) {
+            var label = parent.AddUIComponent<UILabel>();
+            label.font = font; label.textScale = points / font.size;
+            label.autoSize = false; label.autoHeight = false; label.wordWrap = false;
+            label.processMarkup = false; label.textColor = color; label.padding = new RectOffset();
+            return label;
+        }
+        protected static Vector2 Measure(UIFont font, float points, string text, float width, bool wrap) {
+            var renderer = font.ObtainRenderer();
+            try {
+                renderer.textScale = points / font.size; renderer.pixelRatio = 1f;
+                renderer.processMarkup = false; renderer.multiLine = true; renderer.wordWrap = wrap;
+                renderer.maxSize = new Vector2(width, 10000f);
+                return renderer.MeasureString(text);
+            } finally { renderer.Dispose(); }
+        }
+
+        protected abstract float Flow(UIPanel container, float width);
+
+        protected void LayoutBody(float width, float maxHeight, float headerHeight, string noRoomMessage) {
+            if (content_ != null) { content_.isVisible = false; Destroy(content_.gameObject); }
+            content_ = viewport_.AddUIComponent<UIPanel>(); content_.autoSize = false;
+            float contentWidth = width - 72f;
+            float contentHeight = Flow(content_, contentWidth);
+            float bodyHeight = Math.Min(contentHeight + 24f, maxHeight - headerHeight - 80f);
+            if (bodyHeight < 48f) throw new InvalidOperationException(noRoomMessage);
+            panel_.size = new Vector2(width, headerHeight + bodyHeight + 80f);
+            panel_.relativePosition = new Vector3((width_ - width) / 2f, (height_ - panel_.height) / 2f);
+            frame_.relativePosition = new Vector3(16, headerHeight + 12f);
+            frame_.size = new Vector2(width - 32f, bodyHeight);
+            viewport_.relativePosition = new Vector3(13f, 1f);
+            viewport_.size = new Vector2(frame_.width - 26f, bodyHeight - 2f);
+            content_.size = new Vector2(contentWidth, contentHeight + 24f);
+            content_.relativePosition = new Vector3(12, 12);
+            scroll_.relativePosition = new Vector3(frame_.width - 13f, 1);
+            scroll_.size = new Vector2(12, bodyHeight - 2f);
+            scroll_.trackObject.size = scroll_.size;
+            scroll_.thumbObject.width = 12f;
+            scroll_.minValue = 0f; scroll_.maxValue = contentHeight + 24f;
+            scroll_.scrollSize = viewport_.height; scroll_.value = 0f;
+            bool needsScroll = contentHeight + 24f > viewport_.height;
+            scroll_.isVisible = true;
+            scroll_.isInteractive = needsScroll;
+            leftScroll_.relativePosition = new Vector3(1f, 1f);
+            leftScroll_.size = new Vector2(12f, bodyHeight - 2f);
+            leftTrack_.relativePosition = Vector3.zero;
+            leftTrack_.size = leftScroll_.size;
+            leftThumb_.width = 12f;
+            leftScroll_.minValue = scroll_.minValue;
+            leftScroll_.maxValue = scroll_.maxValue;
+            leftScroll_.scrollSize = scroll_.scrollSize;
+            leftScroll_.value = scroll_.value;
+            leftScroll_.isVisible = scroll_.isVisible;
+            leftScroll_.isInteractive = scroll_.isInteractive;
+            ok_.parent.size = new Vector2(122, 42);
+            ok_.parent.relativePosition = new Vector3((width - 122f) / 2f, panel_.height - 54f);
+            ok_.relativePosition = new Vector3(1, 1); ok_.size = new Vector2(120, 40);
+        }
+
+        protected void Scrolled(UIComponent component, float value) {
+            if (syncingScrolls_) return;
+            if (!ReferenceEquals(component, scroll_) &&
+                !ReferenceEquals(component, leftScroll_)) return;
+
+            syncingScrolls_ = true;
+            try {
+                if (ReferenceEquals(component, leftScroll_)) {
+                    if (scroll_ != null && scroll_.value != value)
+                        scroll_.value = value;
+                } else {
+                    if (leftScroll_ != null && leftScroll_.value != value)
+                        leftScroll_.value = value;
+                }
+
+                if (content_ != null)
+                    content_.relativePosition = new Vector3(12f, 12f - value);
+            } finally {
+                syncingScrolls_ = false;
+            }
+        }
+
+        protected void Wheel(UIComponent component, UIMouseEventParameter p) {
+            if (scroll_ != null && scroll_.isVisible && scroll_.isInteractive) { scroll_.value -= p.wheelDelta * 24f; p.Use(); }
         }
     }
 }

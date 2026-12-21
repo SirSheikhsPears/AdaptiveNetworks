@@ -12,31 +12,37 @@ namespace AdaptiveRoads.LifeCycle {
             internal readonly List<string> Paragraphs = new List<string>();
         }
 
+        internal static string Header => (UserMod.GuardShortName == "ANR Alpha" ? "Remain Alpha" : "Remain") +
+            " " + UserMod.VersionString + ":";
+
+        internal static string? Competitor(ConflictGuard.ANCompetitorPresence other, System.Version? version) =>
+            other == ConflictGuard.ANCompetitorPresence.None ? null
+                : "Another version of Adaptive Networks" + (version == null ? "" : " (" + version + ")")
+                    + (other == ConflictGuard.ANCompetitorPresence.Enabled ? " is ON."
+                        : " is included in Content Manager, but OFF.");
+
         // Braces mark emphasis spans; they are removed before rendering.
         internal static Message Create(bool conflict, ConflictGuard.DisableResult disable,
-            ConflictGuardDependency.Status tm, bool editor, bool interrupted) {
-            string shortName = UserMod.GuardShortName;
+            ConflictGuardDependency.Status tm, bool editor, bool interrupted, string? cause, string? reporter) {
+            string shortName = reporter ?? UserMod.GuardShortName;
             string fullName = UserMod.GuardFullName;
             var message = new Message();
-            message.Title = shortName + " \u2014 " + (conflict ? "Mod Conflict"
+            message.Title = conflict ? "Mod Conflict"
                 : tm == ConflictGuardDependency.Status.NotDetected ? "TM:PE Not Found"
                 : tm == ConflictGuardDependency.Status.Disabled ? "TM:PE Disabled"
-                : "TM:PE Integration Issue");
+                : "TM:PE Integration Issue";
             if (conflict && tm == ConflictGuardDependency.Status.Disabled)
                 message.Title += " | TM:PE Disabled";
             else if (conflict && tm == ConflictGuardDependency.Status.NotDetected)
                 message.Title += " | TM:PE Not Found";
             if (conflict) {
-                string cause = ConflictGuard.CurrentANCompetitor ==
-                    ConflictGuard.ANCompetitorPresence.IncludedDisabled
-                    ? "Another version of Adaptive Networks is included in Content Manager, but OFF."
-                    : "Another version of Adaptive Networks is ON.";
                 if (tm == ConflictGuardDependency.Status.Disabled) cause += " {TM:PE is disabled.}";
                 else if (tm == ConflictGuardDependency.Status.NotDetected) cause += " {TM:PE was not detected.}";
                 else if (tm == ConflictGuardDependency.Status.ConnectionProblem)
                     cause += " {" + shortName + "} detected a problem with {TM:PE}.";
-                message.Paragraphs.Add(cause);
-                message.Paragraphs.Add("{" + shortName + "} did not start - it was turned OFF to prevent conflicts.");
+                if (cause != null) message.Paragraphs.Add(cause);
+                message.Paragraphs.Add("{" + shortName + "} did not start" +
+                    (disable == ConflictGuard.DisableResult.Disabled ? " - it was turned OFF to prevent conflicts." : "."));
             } else if (tm == ConflictGuardDependency.Status.NotDetected) {
                 message.Paragraphs.Add("{" + fullName + "} {could not detect TM:PE}, which is required for some network features.");
             } else if (tm == ConflictGuardDependency.Status.Disabled) {

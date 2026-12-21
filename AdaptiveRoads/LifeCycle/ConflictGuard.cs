@@ -1,5 +1,6 @@
 namespace AdaptiveRoads.LifeCycle {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Reflection;
     using System.Runtime.CompilerServices;
@@ -56,7 +57,8 @@ namespace AdaptiveRoads.LifeCycle {
             if (conflict) DisableOwn(own); // Set Blocked before synchronous OnDisabled.
 
             if (conflict || ConflictGuardDependency.IsWarning(DependencyStatus)) {
-                try { ConflictGuardNotice.Queue(self, conflict, DisableOutcome, DependencyStatus); }
+                try { ConflictGuardNotice.Queue(self, conflict, DisableOutcome, DependencyStatus,
+                    ConflictGuardText.Competitor(CurrentANCompetitor, match.Version)); }
                 catch (Exception ex) { Write("notice unavailable; log-only: " + ex.GetType().Name); }
             }
             if (!CanRun) return;
@@ -114,6 +116,12 @@ namespace AdaptiveRoads.LifeCycle {
         }
         internal static StartupAutoLoadResult AutoLoadStopActions { get; private set; }
         private static MainMenu autoStopMenu_;
+        private const string ConfirmedMenuKey = "AdaptiveNetworksRemain.ConflictGuard.AutoLoadConfirmedMenu";
+        private static MainMenu noticeMenu_;
+        internal static bool AutoLoadConfirmedForNotice =>
+            noticeMenu_ != null &&
+            AppDomain.CurrentDomain.GetData(ConfirmedMenuKey) is KeyValuePair<MainMenu, HashSet<Type>> shared &&
+            ReferenceEquals(shared.Key, noticeMenu_) && shared.Value.Count != 0;
 
         internal static bool HasDirectLoadArguments() {
             if (HasSkyveAutoLoadArgument()) return true;
@@ -135,30 +143,33 @@ namespace AdaptiveRoads.LifeCycle {
             return false;
         }
 
+        internal static bool TryReadOwnState(UserMod candidate,
+            out bool isEnabled, out PluginManager.PluginInfo? own) {
+            own = null;
+            isEnabled = false;
+            if (!PluginManager.exists) return false;
+
+            int matches = 0;
+            foreach (var plugin in PluginManager.instance.GetPluginsInfo()) {
+                if (plugin == null || !plugin.instanceCreated) continue;
+                if (!plugin.ContainsAssembly(typeof(UserMod).Assembly)) continue;
+                if (!ReferenceEquals(plugin.userModInstance, candidate)) continue;
+
+                matches++;
+                own = plugin;
+                isEnabled = plugin.isEnabled;
+            }
+            return matches == 1;
+        }
+
         internal static StartupAutoLoadReason GetStartupAutoLoadReason(UserMod candidate) {
             if (candidate == null) return StartupAutoLoadReason.None;
 
             try {
-                if (decision_ == Decision.Pending) {
-                    if (!PluginManager.exists)
-                        return StartupAutoLoadReason.None;
-
-                    int matches = 0;
-                    bool enabled = false;
-
-                    foreach (var plugin in PluginManager.instance.GetPluginsInfo()) {
-                        if (plugin == null || !plugin.instanceCreated) continue;
-                        if (!plugin.ContainsAssembly(typeof(UserMod).Assembly)) continue;
-                        if (!ReferenceEquals(plugin.userModInstance, candidate)) continue;
-
-                        matches++;
-                        enabled = plugin.isEnabled;
-                    }
-
-                    return matches == 1 && !enabled
+                if (decision_ == Decision.Pending)
+                    return TryReadOwnState(candidate, out bool enabled, out _) && !enabled
                         ? StartupAutoLoadReason.Inactive
                         : StartupAutoLoadReason.None;
-                }
 
                 if (!ReferenceEquals(candidate, self_))
                     return StartupAutoLoadReason.None;
@@ -193,16 +204,20 @@ namespace AdaptiveRoads.LifeCycle {
 
         private static bool autoStopErrorLogged_;
         internal static StartupAutoLoadResult TryCancelStartupAutoLoad(
-            UserMod candidate, bool mainMenuSceneLoaded) {
+            UserMod candidate, bool mainMenuSceneLoaded, bool reportedConflict = false) {
             StartupAutoLoadResult actions = StartupAutoLoadResult.None;
             bool inspected = false, nativeStopped = false, skyveStopped = false;
+            var previousMenu = autoStopMenu_;
+            bool wasConfirmed = StartupAutoLoadInterrupted;
+            noticeMenu_ = null;
             try {
                 string scene = UnityEngine.SceneManagement.SceneManager
                     .GetActiveScene().name;
                 if (scene == "Game" || scene == "AssetEditor") return actions;
                 MainMenu menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
                 if (menu == null || !menu.gameObject.activeInHierarchy) return actions;
-                if (GetStartupAutoLoadReason(candidate) == StartupAutoLoadReason.None) return actions;
+                noticeMenu_ = menu;
+                if (!reportedConflict && GetStartupAutoLoadReason(candidate) == StartupAutoLoadReason.None) return actions;
                 bool skyveArgs = HasSkyveAutoLoadArgument();
                 bool nativePending = menu.IsInvoking("AutoContinue");
                 if (!ReferenceEquals(autoStopMenu_, menu)) {
@@ -275,6 +290,16 @@ namespace AdaptiveRoads.LifeCycle {
                         Write("AutoLoad actions=" + actions + "; accumulated=" +
                             AutoLoadStopActions + "; stopState=" + autoStopState_);
                 }
+                if (!ReferenceEquals(previousMenu, autoStopMenu_) || wasConfirmed != StartupAutoLoadInterrupted) {
+                    var domain = AppDomain.CurrentDomain;
+                    if (!(domain.GetData(ConfirmedMenuKey) is KeyValuePair<MainMenu, HashSet<Type>> shared) ||
+                        !ReferenceEquals(shared.Key, autoStopMenu_)) {
+                        shared = new KeyValuePair<MainMenu, HashSet<Type>>(autoStopMenu_, new HashSet<Type>());
+                        domain.SetData(ConfirmedMenuKey, shared);
+                    }
+                    if (StartupAutoLoadInterrupted) shared.Value.Add(typeof(ConflictGuard));
+                    else shared.Value.Remove(typeof(ConflictGuard));
+                }
             }
             return actions;
         }
@@ -324,6 +349,27 @@ namespace AdaptiveRoads.LifeCycle {
             internal Assembly? Source;
             internal Version? Version;
             internal string? Name;
+        }
+
+        internal static string? BlockedReporter(ANMatch match, out DisableResult disabled) {
+            disabled = DisableResult.Unconfirmed;
+            if (match.Source == null || !match.InstanceCreated || match.Version == null ||
+                match.Version.CompareTo(UserMod.ModVersion) > 0) return null;
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+            string? reporter = null;
+            try {
+                var guard = match.Source.GetType(typeof(ConflictGuard).FullName, false);
+                if (guard == null) return null;
+                var state = guard.GetProperty(nameof(State), flags)?.GetValue(null, null);
+                if (state?.ToString() != nameof(Decision.Blocked)) return null;
+                var name = match.Source.GetType(typeof(UserMod).FullName, false)
+                    ?.GetProperty(nameof(UserMod.GuardShortName), flags)?.GetValue(null, null) as string;
+                if (name != "ANR" && name != "ANR Alpha") return null;
+                reporter = name + " " + match.Version;
+                var outcome = guard.GetProperty(nameof(DisableOutcome), flags)?.GetValue(null, null);
+                if (outcome?.ToString() == nameof(DisableResult.Disabled)) disabled = DisableResult.Disabled;
+            } catch (Exception ex) { Write("other guard status unavailable: " + ex.GetType().Name); }
+            return reporter;
         }
 
         internal static ANCompetitorPresence InspectANCompetitor(
