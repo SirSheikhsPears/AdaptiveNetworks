@@ -34,7 +34,7 @@ namespace AdaptiveRoads.LifeCycle {
         // Called by InactiveNoticeGate.Update(), already on the Unity main thread.
         // Return true only when this notice owns an actually pushed modal.
         internal static bool TryOpen(bool directLoadInterrupted, UserMod owner,
-            bool directLoadUnverified) {
+            bool directLoadUnverified, PluginManager.PluginInfo? own) {
 
             GameObject go = null;
             try {
@@ -51,26 +51,28 @@ namespace AdaptiveRoads.LifeCycle {
                 var notice = go.AddComponent<InactiveNotice>();
                 var tm = ConflictGuardDependency.Status.Unknown;
                 var otherAN = ConflictGuard.ANCompetitorPresence.None;
+                string details = "; state=Unknown";
                 if (owner != null) {
                     try {
                         if (PluginManager.exists) {
                             var plugins = PluginManager.instance.GetPluginsInfo().ToArray();
-                            tm = ConflictGuardDependency.Inspect(plugins, owner);
-                            otherAN = ConflictGuard.InspectANCompetitor(plugins, owner);
+                            otherAN = ConflictGuard.InspectANCompetitor(plugins, owner, null, out var match);
+                            tm = ConflictGuardDependency.Inspect(plugins, owner, ref match);
+                            details = ConflictGuard.CompetitorDetails(own, otherAN, match);
                         }
                     } catch (Exception ex) {
-                        Debug.LogWarning("[ANR InactiveNotice] Read-only catalog status unavailable: " +
+                        Debug.LogWarning("[ANRCG] InactiveNotice Read-only catalog status unavailable: " +
                             ex.GetType().Name);
                     }
                 }
-                notice.Open(view, directLoadInterrupted, directLoadUnverified, tm, otherAN);
+                notice.Open(view, directLoadInterrupted, directLoadUnverified, tm, otherAN, details);
                 if (!notice.pushed_) throw new InvalidOperationException("Inactive modal not acquired");
                 AppDomain.CurrentDomain.SetData(SessionKey, true);
                 return true;
             } catch (Exception ex) {
                 if (!reportedFailure_) {
                     reportedFailure_ = true;
-                    Debug.LogWarning("[ANR InactiveNotice] Open unavailable: " + ex.GetType().Name);
+                    Debug.LogWarning("[ANRCG] InactiveNotice Open unavailable: " + ex.GetType().Name);
                 }
                 if (go != null) UnityEngine.Object.Destroy(go);
                 return false;
@@ -79,7 +81,7 @@ namespace AdaptiveRoads.LifeCycle {
 
         private void Open(UIView view, bool directLoadInterrupted,
             bool directLoadUnverified, ConflictGuardDependency.Status tm,
-            ConflictGuard.ANCompetitorPresence otherAN) {
+            ConflictGuard.ANCompetitorPresence otherAN, string details) {
             view_ = view;
             scene_ = SceneManager.GetActiveScene();
             regular_ = FindFont("OpenSans-Regular", view.defaultFont);
@@ -185,10 +187,10 @@ namespace AdaptiveRoads.LifeCycle {
             pushed_ = true;
             SceneManager.activeSceneChanged += SceneChanged;
             if (directLoadUnverified)
-                Debug.LogWarning("[ANR InactiveNotice] Direct Load stop not confirmed; standard K40 notice shown; stopState=" +
+                Debug.LogWarning("[ANRCG] InactiveNotice Direct Load stop not confirmed; standard K40 notice shown; stopState=" +
                     ConflictGuard.AutoLoadStopState);
             try { ok_.Focus(); } catch { }
-            Debug.Log("[ANR InactiveNotice] Modal opened in IntroScreen; ANR remains disabled.");
+            Debug.Log("[ANRCG] InactiveNotice Modal opened in IntroScreen; ANR=AlreadyOff; TMPE=" + tm + details);
         }
 
         private static UIFont FindFont(string name, UIFont fallback) {
@@ -447,7 +449,7 @@ namespace AdaptiveRoads.LifeCycle {
                     Layout();
                 }
             } catch (Exception ex) {
-                Debug.LogWarning("[ANR InactiveNotice] Update failed: " + ex.GetType().Name);
+                Debug.LogWarning("[ANRCG] InactiveNotice Update failed: " + ex.GetType().Name);
                 closing_ = true;
                 TryFinish();
             }
@@ -459,7 +461,7 @@ namespace AdaptiveRoads.LifeCycle {
             try {
                 if (pushed_ && view_ != null) UIView.PopModal();
             } catch (Exception ex) {
-                Debug.LogWarning("[ANR InactiveNotice] Modal release: " + ex.GetType().Name);
+                Debug.LogWarning("[ANRCG] InactiveNotice Modal release: " + ex.GetType().Name);
                 if (view_ != null && ReferenceEquals(UIView.GetModalComponent(), panel_)) return;
             }
             pushed_ = false;

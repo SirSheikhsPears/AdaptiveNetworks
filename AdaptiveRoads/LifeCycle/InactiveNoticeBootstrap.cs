@@ -14,7 +14,7 @@ namespace AdaptiveRoads.LifeCycle {
 
             try {
                 var dispatcher = ThreadHelper.dispatcher;
-                UnityEngine.Debug.Log("[ANR InactiveNotice] Bootstrap dispatcher=" +
+                UnityEngine.Debug.Log("[ANRCG] InactiveNotice Bootstrap dispatcher=" +
                     (dispatcher == null ? "NULL" : "READY") +
                     "; onMainThread=" +
                     (dispatcher != null && Dispatcher.currentSafe == dispatcher));
@@ -39,7 +39,7 @@ namespace AdaptiveRoads.LifeCycle {
                             UnityEngine.Object.Destroy(go);
 
                         UnityEngine.Debug.LogWarning(
-                            "[ANR InactiveNotice] Gate creation failed: "
+                            "[ANRCG] InactiveNotice Gate creation failed: "
                             + ex.GetType().Name);
                     }
                 };
@@ -49,7 +49,7 @@ namespace AdaptiveRoads.LifeCycle {
                 Interlocked.Exchange(ref scheduled_, 0);
                 try {
                     UnityEngine.Debug.LogWarning(
-                        "[ANR InactiveNotice] Dispatch unavailable: "
+                        "[ANRCG] InactiveNotice Dispatch unavailable: "
                         + ex.GetType().Name);
                 } catch { }
             }
