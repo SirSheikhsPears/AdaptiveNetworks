@@ -8,7 +8,7 @@ namespace AdaptiveRoads.LifeCycle {
             InactiveNoticeBootstrap.TrySchedule(this);
         }
         public static Version ModVersion => typeof(UserMod).Assembly.GetName().Version;
-        public static string VersionString => ModVersion.ToString(4);
+        public static string VersionString => ModVersion.ToString(BuildConfiguration == "STABLE" ? 3 : 4);
         private static string BuildConfiguration {
             get {
                 var attributes = typeof(UserMod).Assembly.GetCustomAttributes(

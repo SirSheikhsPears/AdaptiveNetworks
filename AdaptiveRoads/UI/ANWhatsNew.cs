@@ -8,10 +8,22 @@ namespace AdaptiveRoads.UI {
         public override SavedString SavedVersion => new SavedString("WhatsNewVersion", ModSettings.FILE_NAME, def: "0.0.0", autoUpdate: true);
         public override WhatsNewEntry[] Messages { get; } = new WhatsNewEntry[] {
             new WhatsNewEntry {
+                version = new Version(4, 1, 0),
+                messages = new string[] {
+                    "Adaptive Networks Remain — FIRST STABLE Release",
+
+                    "Feature: Set Custom Flags per elevation in Network Skins. The selector follows Network Anarchy and the pipette.",
+                    "Feature: Segment UserValues and round Node checkboxes in Network Skins.",
+                    "Feature: Conflict Guard shows versions and ON/OFF status. Search output_log.txt for [ANRCG].",
+
+                    "Bug-fix: Missing or duplicate warnings with multiple ANR versions.",
+                    "Bug-fix: Missing Lane flags, panel scrolling and elevation dropdown placement.",
+                    "Bug-fix: The game could start in English instead of the selected language.",
+                }
+            },
+            new WhatsNewEntry {
                 version = new Version(4, 0, 6),
                 messages = new string[] {
-                    "Compatibility and fixes",
-
                     "Compatibility: Restored Segment and Ordinary Bend overlays.",
                     "Compatibility: Adapted native lane inversion and prop seed handling.",
                     "Compatibility: Corrected segment direction selection for Fence rendering.",
@@ -35,8 +47,6 @@ namespace AdaptiveRoads.UI {
             new WhatsNewEntry {
                 version = new Version(4, 0, 5),
                 messages = new string[] {
-                    "Race Day port and early fixes",
-
                     "Compatibility: Restored support for the Race Day game update.",
                     "Compatibility: Updated Harmony patches for corner calculations and rendering.",
                     "Compatibility: Adapted extended Flags2 checks to native game flags.",
