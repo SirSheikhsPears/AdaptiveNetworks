@@ -1,10 +1,32 @@
 # Changelog
 
-## 4.0.7.0 — 2026-12-17 (Release — WS Alpha / GitHub install)
+## 4.1.0.0 — 2026-12-22 (First Stable release - GitHub install)
 
-Includes all fixes and improvements from 4.0.6.14 through 4.0.6.18.
+The first stable release includes the same features and fixes as [Alpha 4.0.6.23](https://github.com/SirSheikhsPears/AdaptiveNetworks/tree/alpha-4.0.6.23).
 
-GitHub — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.7.0-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/master/ANR_A-4.0.7.0-INSTALL.sha256).
+- **Version display** [`c96d24b`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c96d24b929bb4662fa433b529a8be662fb5f23cf) — Show `4.1.0` in the mod name and warning titles.
+
+Build source [`c96d24b`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c96d24b929bb4662fa433b529a8be662fb5f23cf) · KianCommons `9edb716` · Configuration `STABLE` · `source_state: clean`.
+
+GitHub Release [`v4.1.0.0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/releases/tag/v4.1.0.0) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/releases/download/v4.1.0.0/ANR-4.1.0.0-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/releases/download/v4.1.0.0/ANR-4.1.0.0-INSTALL.sha256).
+
+## 4.0.6.23 — 2026-12-22 (Release — GitHub install)
+
+Includes the shared `[ANRCG]` log prefix from 4.0.6.20 [`41ce5fa`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/41ce5fa4e03f8c06065c054609f3e04568321986) and the warning priority fix from 4.0.6.22.
+
+- **Startup language** [`01fb928`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/01fb92813920cb1a4fc8ad45a029b9c68e27b352) — Identify TM:PE by its `TrafficManager` assembly without reading unrelated mods’ names. This preserves the selected language at startup with Extended Game Options.
+
+Build source [`01fb928`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/01fb92813920cb1a4fc8ad45a029b9c68e27b352) · KianCommons `9edb716` · Configuration `ALPHA` · `source_state: clean`.
+
+GitHub [`c02e61b`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c02e61b6d40e894375158a90441bcca4151f0748) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.6.23-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.6.23-INSTALL.sha256).
+
+## 4.0.6.22 — 2026-12-21 (Local Alpha)
+
+- **Conflict Guard** [`550fbb6`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/550fbb613813fffef5e0cb5c81d56984f992ef41) — Give the newest ANR version priority when displaying warnings, even if it is OFF.
+
+## 4.0.6.20 — 2026-12-17 (Local Alpha)
+
+- **Conflict Guard — diagnostics** [`41ce5fa`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/41ce5fa4e03f8c06065c054609f3e04568321986) — Use the shared `[ANRCG]` prefix for Conflict Guard and InactiveNotice in `output_log.txt`. Log the conflicting mod’s name, assembly version and local folder name when available.
 
 ## 4.0.6.18 — 2026-12-17 (Release — GitHub install)
 
@@ -14,7 +36,7 @@ Includes the Network Skins (NSC) and Conflict Guard changes from 4.0.6.14–4.0.
 
 Build source [`f774826`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/f7748260530d2c698c13d4d681b91899e0be6cde) · KianCommons `9edb716` · Configuration `ALPHA` · `source_state: clean`.
 
-GitHub [`427f2e0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/427f2e0dda44d50081079d18420ffc8e4dfb10ac) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.6.18-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.6.18-INSTALL.sha256).
+GitHub [`427f2e0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/427f2e0dda44d50081079d18420ffc8e4dfb10ac) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.6.18-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.6.18-INSTALL.sha256).
 
 ## 4.0.6.17 — 2026-12-17 (Local Alpha)
 
@@ -66,7 +88,7 @@ Build source: [`935af5c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/co
 
 Build verification completed. Road Builder integration, Options UI, Track cross-import, CRP loading and City rendering checks passed.
 
-## 4.0.6.7 — LHT node Tail/Head fix (Release — WS Alpha / GitHub install 2026-12-07)
+## 4.0.6.7 — 2026-12-07 — LHT node Tail/Head fix (Release — WS Alpha / GitHub install)
 
 - [`e5b1da2`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/e5b1da2e0c9acfbac0fca2ce42adb32b687af5d8) — `CheckFlagsImpl()`: fix ordinary Node Tail/Head in LHT, preserving Direct Connect and explicit LHT conditions.
 
@@ -134,31 +156,31 @@ Source tag: [`alpha-4.0.6.0`](https://github.com/SirSheikhsPears/AdaptiveNetwork
 - [`edcf786`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/edcf786) — `SegmentOverlay` / `NetSegment.RenderSegments()`: inject overlays after the selected detail-mesh draw, preserving final direction.
 - [`76eb676`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/76eb676) — `NodeOverlay.PatchOrdinaryBend()` / `BendOverlayPatch`: restore Ordinary Bend overlays in `NetNode.RenderSegments()`.
 - [`372cfc0`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/372cfc0) — `ThreadingExtensions` / `NetworkExtensionManager.RawInstance`: call `SimulationStep()` without recreating the manager.
-- [`69b9c17`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/69b9c172cfa3fc41b7d8bbccb63a8659634f42ae) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.54-INSTALL.sha256).
+- [`69b9c17`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/69b9c172cfa3fc41b7d8bbccb63a8659634f42ae) — [Install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.54-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.54-INSTALL.sha256).
 
 ## 4.0.5.47 — 2026-11-15 (Debug, WS Alpha) — junction colors and lifecycle fixes
 
 - [`b61c8a3`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b61c8a3) — `RefreshJunctionDataPatch`: initialize `m_dataColor1` using `NetAI.GetObjectColor()`.
 - [`b7a5d4a`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/b7a5d4a) — `LifeCycle` / `NetworkExtensionManager`: event subscriptions and cleanup; `PWModifier.Release()` correction.
 - [`4fcc115`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/4fcc115) — Clean up Conflict Guard comments and `BUILD_INFO.md` generation.
-- [`a696e38`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a696e38) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.47-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.47-INSTALL.sha256).
+- [`a696e38`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a696e38) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.47-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.47-INSTALL.sha256).
 
 ## 4.0.5.43 — 2026-11-03 (Debug, WS Alpha) — junction patch and mod compatibility
 
-- [`42caf37`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/42caf37dff68114bc323a0e7dca0b6cf78fe21e0) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.43-INSTALL.sha256): Debug, `clean` sources; ANR [`cdc4840`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/cdc48409a20e0a86b556c4670a496b3b0b3fcd0f), KianCommons [`9edb716`](https://github.com/SirSheikhsPears/KianCommons/commit/9edb71664bfc333cd6aecca6f503d187e58b58ea).
+- [`42caf37`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/42caf37dff68114bc323a0e7dca0b6cf78fe21e0) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.43-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.43-INSTALL.sha256): Debug, `clean` sources; ANR [`cdc4840`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/cdc48409a20e0a86b556c4670a496b3b0b3fcd0f), KianCommons [`9edb716`](https://github.com/SirSheikhsPears/KianCommons/commit/9edb71664bfc333cd6aecca6f503d187e58b58ea).
 - [`c9047a4` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/c9047a4bb8ea3fcd6e4ae1f0f48b86989aba677a) / [`520a5cd` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/520a5cdf9e0e2fa0d4b40e6741b226d735b1b2e9) — `RefreshJunctionDataPatch.cs`: replace `Ldarga` with `GetLDArg(method, "data")`.
 - [`d8754b0` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/d8754b038442e68a50b3a123ddf0f17d059f7437) / [`25996ef` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/25996ef5a59894bbf8a6118d414aaa5589c10ab5) / KianCommons [`9edb716`](https://github.com/SirSheikhsPears/KianCommons/commit/9edb71664bfc333cd6aecca6f503d187e58b58ea) — `GetPlugin()`: update detection for `HideCrosswalksRenewed` and `HideUnconnectedTracksRenewed`; remove obsolete `HideCrosswalksPatch.cs`.
 - [`cdc4840` (`master`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/cdc48409a20e0a86b556c4670a496b3b0b3fcd0f) / [`737d0ac` (`test-builds`)](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/737d0ac0730cbc33ff3f207f07127e5f17d31c74) — `scripts/anr_build.py` / `scripts/anr_common.py`: update archive manifest validation and install ZIP export.
 
 ## 4.0.5.40 — 2026-11-02 (Debug) — Conflict Guard and inactive-mod notices
 
-- [`8249739`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8249739b5a1265e4ec8c05d6c774ababe85ac2ca) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.40-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.40-INSTALL.sha256): 12 files + `BUILD_INFO.md` in a versioned folder; Debug, `clean` source: ANR [`a5fe0f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a5fe0f9c4ee4794a876b9f4f42ac85a32eed7538), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
+- [`8249739`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/8249739b5a1265e4ec8c05d6c774ababe85ac2ca) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.40-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.40-INSTALL.sha256): 12 files + `BUILD_INFO.md` in a versioned folder; Debug, `clean` source: ANR [`a5fe0f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a5fe0f9c4ee4794a876b9f4f42ac85a32eed7538), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
 - [`20a6958`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/20a6958a03c3843197303155121dbfb2b1c25de6) — `ConflictGuard.RequestEnable()` / `RequestDisable()`, `ConflictGuardDependency.Inspect()`, `ConflictGuardNotice` / `ConflictGuardText`: AN conflict detection, TM:PE dependency checks, guarded initialization, modal warnings and native/Skyve AutoLoad control.
 - [`a5fe0f9`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a5fe0f9c4ee4794a876b9f4f42ac85a32eed7538) — `InactiveNoticeBootstrap.TrySchedule()`, `InactiveNoticeGate.Update()`, `InactiveNotice.TryOpen()`: disabled ANR detection, startup UI readiness, modal notification and Direct Load integration.
 
 ## 4.0.5.9 — 2026-10-26 (experimental Debug) — install packaging and source preparation
 
-- [`15a82ab`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/15a82ab5848e8b4e6b14fda1baabdff8449be13b) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.9-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/test-builds/ANR_A-4.0.5.9-INSTALL.sha256): 12 files in a versioned folder; Debug, `clean` source: ANR [`3fc78f1`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/3fc78f1c9f59f053b74941cf3fae15d5ef9fdae6), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
+- [`15a82ab`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/15a82ab5848e8b4e6b14fda1baabdff8449be13b) — [install ZIP](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.9-INSTALL.zip) / [`.sha256`](https://github.com/SirSheikhsPears/AdaptiveNetworks/blob/Alpha-builds/ANR_A-4.0.5.9-INSTALL.sha256): 12 files in a versioned folder; Debug, `clean` source: ANR [`3fc78f1`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/3fc78f1c9f59f053b74941cf3fae15d5ef9fdae6), KianCommons [`bc9071b`](https://github.com/SirSheikhsPears/KianCommons/commit/bc9071bcb5c097fb7c3ddad653da70dd882820e2).
 - [`ce9e66c`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/ce9e66c6f5ecdfe3c3443950a2269ea2bee6749c) — `master` merged into `test-builds`; previous test ZIP preserved.
 - Source preparation: [`3fc78f1`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/3fc78f1c9f59f053b74941cf3fae15d5ef9fdae6), [`15a6a31`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/15a6a317b5d738cdeacdf185b75e4635ac9a7048), [`a563736`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/a563736b4b163de73245930734c2ecc5e8f429e9), [`07d9864`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/07d98640166d0913316dd1202696d5c49eada925), [`7d8c0b4`](https://github.com/SirSheikhsPears/AdaptiveNetworks/commit/7d8c0b47640b1ee06c4898530a268415d129862f).
 
